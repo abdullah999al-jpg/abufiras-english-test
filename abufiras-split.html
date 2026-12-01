@@ -5,18 +5,25 @@
 <script>
 //ABIMG_POOL_START
 window.ABIMG=[];
+window.ABMEDIA_READY=[];
 //ABIMG_POOL_END
 </script>
 <!--ABMEDIA_START-->
-<script src="abufiras-media-01-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-02-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-03-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-04-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-05-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-06-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-07-r2.js?v=20261201-verified-r2"></script>
-<script src="abufiras-media-08-r2.js?v=20261201-verified-r2"></script>
+<script src="abufiras-media-01-b057dc8a358c.js" data-abmedia-id="b057dc8a358c" data-abmedia-count="184"></script>
+<script src="abufiras-media-02-9b32dfc675e0.js" data-abmedia-id="9b32dfc675e0" data-abmedia-count="203"></script>
+<script src="abufiras-media-03-27156a442b71.js" data-abmedia-id="27156a442b71" data-abmedia-count="166"></script>
+<script src="abufiras-media-04-c42950d659fc.js" data-abmedia-id="c42950d659fc" data-abmedia-count="113"></script>
+<script src="abufiras-media-05-32832bcea895.js" data-abmedia-id="32832bcea895" data-abmedia-count="117"></script>
+<script src="abufiras-media-06-a1e38ca4ecfc.js" data-abmedia-id="a1e38ca4ecfc" data-abmedia-count="57"></script>
+<script src="abufiras-media-07-43329d105f48.js" data-abmedia-id="43329d105f48" data-abmedia-count="71"></script>
+<script src="abufiras-media-08-23f15f3be2d6.js" data-abmedia-id="23f15f3be2d6" data-abmedia-count="61"></script>
 <!--ABMEDIA_END-->
+<script>
+const abMediaTags=Array.from(document.querySelectorAll('script[data-abmedia-id]'));
+const abMediaCount=abMediaTags.reduce((sum,t)=>sum+Number(t.dataset.abmediaCount),0);
+window.AB_MEDIA_OK=abMediaTags.length>0 && window.ABIMG.length===abMediaCount && abMediaTags.every((t,i)=>window.ABMEDIA_READY?.[i]===t.dataset.abmediaId) && Array.from({length:abMediaCount},(_,i)=>window.ABIMG[i]).every(v=>typeof v==='string'&&v.startsWith('data:image/'));
+window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;const e=document.createElement('div');e.dir='rtl';e.setAttribute('role','alert');e.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#172554;display:grid;place-content:center;text-align:center;padding:24px;font:700 20px sans-serif';e.textContent='لم تكتمل ملفات الصور لهذا الإصدار. ارفع الملفات الثمانية المرفقة مع ملف HTML نفسه، ثم أعد فتح الصفحة.';document.body.appendChild(e);});
+</script>
 <script>
 </script>
     <meta charset="UTF-8">
@@ -1297,45 +1304,22 @@ window.resetDataForce=async function(){if(!confirm('إلغاء جميع التع
 window.exportData=async function(){await pending;const data=structuredClone(snapshot());const blob=new Blob([JSON.stringify(data)],{type:'application/json'});download(blob,'abufiras-teacher-backup.json');};
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 window.importData=function(event){const f=event.target.files[0];if(!f)return;f.text().then(async txt=>{const d=JSON.parse(txt);if(!Array.isArray(d.verbs)||!Array.isArray(d.adj)||!Array.isArray(d.catsVerbs)||!Array.isArray(d.catsAdj))throw Error('صيغة النسخة غير متوافقة');if(!confirm('استبدال التعديلات المحلية بالنسخة المستوردة؟'))return;state=d;if(d.conversations)CV_DATA.splice(0,CV_DATA.length,...d.conversations);window.loadCategoryData();await persist();if(teacherAuthenticated)renderTeacherView();alert('تم الاستيراد والحفظ على الجهاز.');}).catch(e=>alert('فشل الاستيراد: '+e.message));event.target.value='';};
-window.exportPublishedHTML=async function(conversationsOnly=false){await pending;if(conversationsOnly===true){state.conversations=structuredClone(CV_DATA);}const data=structuredClone(conversationsOnly===true?state:snapshot());abRestorePublishedMedia(data);const btn=document.getElementById(conversationsOnly===true?'cv-export-html':'export-published-html');btn.disabled=true;btn.textContent='⏳ تجهيز النسخة...';try{const response=await fetch(location.href,{cache:'no-store'});if(!response.ok)throw Error('تعذر قراءة ملف المنصة من GitHub');let html=await response.text();const start='//ABUFIRAS_PUBLISHED_DATA_START',end='//ABUFIRAS_PUBLISHED_DATA_END';const a=html.indexOf(start),b=html.indexOf(end,a+start.length);if(a<0||b<0)throw Error('ملف المنصة غير متوافق مع التصدير');const encoded=JSON.stringify(data).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');const images=window.ABIMG.slice(), lookup=new Map(images.map((v,i)=>[v,i]));const packed=encoded.replace(/"(data:image\/[^;"]+;base64,[A-Za-z0-9+/=]+)"/g,(_,v)=>{if(!lookup.has(v)){lookup.set(v,images.length);images.push(v);}return 'window.ABIMG['+lookup.get(v)+']';});html=html.slice(0,a+start.length)+'\nwindow.ABUFIRAS_PUBLISHED_STATE='+packed+';\n'+html.slice(b);const ps='//ABIMG_POOL_START',pe='//ABIMG_POOL_END';const pa=html.indexOf(ps),pb=html.indexOf(pe,pa+ps.length);const used=[],remap=new Map();const compact=t=>t.replace(/window\.ABIMG\[(\d+)\]/g,(_,n)=>{n=Number(n);if(!remap.has(n)){remap.set(n,used.length);used.push(images[n]);}return 'window.ABIMG['+remap.get(n)+']';});const before=compact(html.slice(0,pa+ps.length)),after=compact(html.slice(pb));html=before+'\nwindow.ABIMG='+JSON.stringify(used)+';\n'+after;const ms='<!--ABMEDIA_START-->',me='<!--ABMEDIA_END-->';const ma=html.indexOf(ms),mb=html.indexOf(me,ma+ms.length);if(ma<0||mb<0)throw Error('Media markers missing');const files={};let tags='';const mediaVersion=Date.now();for(let i=0;i<used.length;i+=100){const name='abufiras-media-'+String(i/100+1).padStart(2,'0')+'-'+mediaVersion+'.js';files[name]='(function(a){for(let k=0;k<a.length;k++)window.ABIMG['+i+'+k]=a[k];})('+JSON.stringify(used.slice(i,i+100))+');';tags+='\n<scr'+'ipt src="'+name+'?v='+mediaVersion+'"></scr'+'ipt>';}html=html.slice(0,ma+ms.length)+tags+'\n'+html.slice(mb);const xa=html.indexOf(ps),xb=html.indexOf(pe,xa+ps.length);html=html.slice(0,xa+ps.length)+'\nwindow.ABIMG=[];\n'+html.slice(xb);files['abufiras-split.html']=html;const zip=new JSZip();for(const [name,content] of Object.entries(files))zip.file(name,content);download(await zip.generateAsync({type:'blob'}),'abufiras-publish.zip');alert('فك ضغط الملف وارفع جميع الملفات معًا إلى GitHub.');}catch(e){alert('تعذر تصدير HTML: '+e.message);}finally{btn.disabled=false;btn.textContent='📦 تصدير المنصة ZIP للنشر';}};
+window.exportPublishedHTML=async function(conversationsOnly=false){await pending;if(conversationsOnly===true){state.conversations=structuredClone(CV_DATA);}const data=structuredClone(conversationsOnly===true?state:snapshot());abRestorePublishedMedia(data);const btn=document.getElementById(conversationsOnly===true?'cv-export-html':'export-published-html');btn.disabled=true;btn.textContent='⏳ تجهيز النسخة...';try{const response=await fetch(location.href,{cache:'no-store'});if(!response.ok)throw Error('تعذر قراءة ملف المنصة من GitHub');let html=await response.text();const start='//ABUFIRAS_PUBLISHED_DATA_START',end='//ABUFIRAS_PUBLISHED_DATA_END';const a=html.indexOf(start),b=html.indexOf(end,a+start.length);if(a<0||b<0)throw Error('ملف المنصة غير متوافق مع التصدير');const encoded=JSON.stringify(data).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');const images=window.ABIMG.slice(), lookup=new Map(images.map((v,i)=>[v,i]));const packed=encoded.replace(/"(data:image\/[^;"]+;base64,[A-Za-z0-9+/=]+)"/g,(_,v)=>{if(!lookup.has(v)){lookup.set(v,images.length);images.push(v);}return 'window.ABIMG['+lookup.get(v)+']';});html=html.slice(0,a+start.length)+'\nwindow.ABUFIRAS_PUBLISHED_STATE='+packed+';\n'+html.slice(b);const ps='//ABIMG_POOL_START',pe='//ABIMG_POOL_END';const pa=html.indexOf(ps),pb=html.indexOf(pe,pa+ps.length);const used=[],remap=new Map();const compact=t=>t.replace(/window\.ABIMG\[(\d+)\]/g,(_,n)=>{n=Number(n);if(!remap.has(n)){remap.set(n,used.length);used.push(images[n]);}return 'window.ABIMG['+remap.get(n)+']';});const before=compact(html.slice(0,pa+ps.length)),after=compact(html.slice(pb));html=before+'\nwindow.ABIMG='+JSON.stringify(used)+';\n'+after;const ms='<!--ABMEDIA_START-->',me='<!--ABMEDIA_END-->';const ma=html.indexOf(ms),mb=html.indexOf(me,ma+ms.length);if(ma<0||mb<0)throw Error('Media markers missing');const files={};let tags='';const mediaVersion=Date.now();for(let i=0;i<used.length;i+=100){const name='abufiras-media-'+String(i/100+1).padStart(2,'0')+'-'+mediaVersion+'.js';const idx=i/100,id=String(mediaVersion)+'-'+idx,part=used.slice(i,i+100);files[name]='(function(a){for(let k=0;k<a.length;k++)window.ABIMG['+i+'+k]=a[k];window.ABMEDIA_READY['+idx+']='+JSON.stringify(id)+';})('+JSON.stringify(part)+');';tags+='\n<scr'+'ipt src="'+name+'?v='+mediaVersion+'" data-abmedia-id="'+id+'" data-abmedia-count="'+part.length+'"></scr'+'ipt>';}html=html.slice(0,ma+ms.length)+tags+'\n'+html.slice(mb);const xa=html.indexOf(ps),xb=html.indexOf(pe,xa+ps.length);html=html.slice(0,xa+ps.length)+'\nwindow.ABIMG=[];\nwindow.ABMEDIA_READY=[];\n'+html.slice(xb);files['abufiras-split.html']=html;const zip=new JSZip();for(const [name,content] of Object.entries(files))zip.file(name,content);download(await zip.generateAsync({type:'blob'}),'abufiras-publish.zip');alert('فك ضغط الملف وارفع جميع الملفات معًا إلى GitHub.');}catch(e){alert('تعذر تصدير HTML: '+e.message);}finally{btn.disabled=false;btn.textContent='📦 تصدير المنصة ZIP للنشر';}};
 window.abBulkCompress=async function(){if(!teacherAuthenticated||!confirm('ضغط الصور الحالية مع الحفاظ على المحتوى؟'))return;await pending;const d=structuredClone(snapshot()),memo=new Map();let before=0,after=0;async function walk(o){for(const k of Object.keys(o)){const v=o[k];if(typeof v==='string'&&v.startsWith('data:image/')&&v.includes(';base64,')){before+=v.length;if(!memo.has(v)){let w=v;try{if(v.split(',')[1].length*.75>40960)w=await abCompress(v);}catch(e){}memo.set(v,w);}o[k]=memo.get(v);after+=o[k].length;}else if(v&&typeof v==='object')await walk(v);}}await walk(d);state=d;if(d.conversations)CV_DATA.splice(0,CV_DATA.length,...d.conversations);window.loadCategoryData();await persist();alert('تم ضغط الصور. التوفير في بيانات الصور: '+((before-after)/1e6).toFixed(2)+' MB. صدّر الملف للنشر.');};
 function setupUI(){const section=document.querySelector('#teacher-view > div:nth-child(2)');if(section){const actions=section.querySelector('.flex.flex-wrap.gap-2');if(actions){const b=document.createElement('button');b.id='export-published-html';b.className='px-4 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl';b.textContent='📦 تصدير المنصة ZIP للنشر';b.onclick=()=>window.exportPublishedHTML();actions.appendChild(b);const z=document.createElement("button");z.className=b.className;z.textContent="ضغط جميع الصور";z.onclick=window.abBulkCompress;actions.appendChild(z);}}const note=document.querySelector('#teacher-view .text-slate-400.text-\\[11px\\]');if(note)note.textContent='الحفظ على جهازك فقط؛ صدّر ZIP لتحديث الطلاب';const banner=document.querySelector('#teacher-view > div:first-child');if(banner){banner.innerHTML='💾 <b>نسخة المعلم المحلية:</b> التعديلات تحفظ على هذا الجهاز، ولن تظهر للطلاب حتى تصدّر ملف ZIP وتفك ضغطه وترفع جميع ملفاته إلى GitHub. لا تضع بيانات سرية في هذا الموقع العام.';banner.className='bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm font-bold text-amber-900';}const bulk=document.getElementById('bulk-add-btn');if(bulk)bulk.textContent='✨ إضافة كلمات (ترجمة وصورة مقترحة عبر الإنترنت)';}
-function abApplyDialogueRelease(saved){
- const published=window.ABUFIRAS_PUBLISHED_STATE?.conversations;if(!published||!saved?.conversations||saved.abDialogueRelease==='2026-11-28-110')return false;
- const norm=v=>String(v||'').replace(/[‘’]/g,"'").replace(/That's sounds great!/g,'That sounds great!').replace(/^I fine,/i,'I am fine,').replace(/^I'm fine,/i,'I am fine,').replace(/\s+/g,' ').trim().toLowerCase();
- const targets=[['المطار',0],['البنك',0],['المدرسة',0],['المدرسة',1],['المدرسة',2],['المدرسة',3],['المدرسة',4],['المدرسة',5]];
- for(const [name,index] of targets){const source=published.find(c=>c.name===name)?.dialogs?.[index];const target=saved.conversations.find(c=>c.name===name)?.dialogs?.find(d=>d.title===source?.title&&norm(d.lines?.[0]?.[1])===norm(source?.lines?.[0]?.[1]));if(!source||!target)continue;
-  for(let i=0;i<target.lines.length;i++){const line=target.lines[i];const ref=source.lines.find(x=>norm(x[1])===norm(line[1]));if(!ref)continue;if(ref[3])line[3]=ref[3];if(!line[2])line[2]=ref[2];
-   if(name==='البنك'&&source.lines.indexOf(ref)<4&&['Customer','Bank Teller'].includes(line[0]))line[0]=ref[0];
-   if(name==='المدرسة'&&index===3&&norm(line[1])===norm('That sounds great!'))line[1]=ref[1];
-   if(name==='المدرسة'&&index===2&&/^I fine,/i.test(line[1]))line[1]=ref[1];
-   if(name==='المدرسة'&&index===4&&i===1&&line[2]==='انتظرني! أنا جائع جدًا، ماذا أحضرت للغداء؟')line[2]=ref[2];
-   if(name==='المدرسة'&&index===4&&i===9&&line[2]==='أود ذلك! أنا ماهر في التقاط الكرة.')line[2]=ref[2];
-   if(name==='المدرسة'&&index===5&&i===3&&line[2]==='لا، لدي تدريب كرة سلة لمدة ساعة، هل ستبقين؟')line[2]=ref[2];
-  }if(source.scene)target.scene=source.scene;
- }saved.abDialogueRelease='2026-11-28-110';return true;
-}
-function abRestorePublishedMedia(saved){const pub=window.ABUFIRAS_PUBLISHED_STATE;if(!saved||!pub)return;for(const c of saved.conversations||[]){const src=pub.conversations?.find(x=>x.name===c.name);if(!src)continue;c.icons=c.icons||[];for(let i=0;i<(c.vocab||[]).length;i++){const j=src.vocab.findIndex(v=>v[0]===c.vocab[i][0]);if(j>=0&&!c.icons[i]&&src.icons?.[j])c.icons[i]=src.icons[j];}for(const d of c.dialogs||[]){const r=src.dialogs.find(x=>x.title===d.title&&x.lines?.[0]?.[1]===d.lines?.[0]?.[1]);if(!r)continue;for(let i=0;i<d.lines.length;i++){const l=d.lines[i],v=r.lines[i];if(v&&v[1]===l[1]){if(!l[3]&&v[3])l[3]=v[3];if(!l[2]&&v[2])l[2]=v[2];}}if(!d.scene&&r.scene)d.scene=r.scene;}}}
-function abSyncBankBusMedia(saved){
- const release='20261130-bank-bus-vocab-v2';if(!saved||saved.abBankBusMediaRelease===release)return;
- const published=window.ABUFIRAS_PUBLISHED_STATE.conversations;
- const norm=v=>String(v||'').trim().replace(/[‘’]/g,"'").replace(/\s+/g,' ').toLowerCase();
- for(const name of ['البنك','الحافلة المدرسية']){
-  const src=published.find(c=>c.name===name),dst=saved.conversations?.find(c=>c.name===name);if(!src||!dst)continue;
-  dst.icons=dst.icons||[];for(let i=0;i<dst.vocab.length;i++){const j=src.vocab.findIndex(v=>norm(v[0])===norm(dst.vocab[i][0]));if(j>=0&&src.icons[j])dst.icons[i]=src.icons[j];}
-  for(const d of dst.dialogs){const r=src.dialogs.find(x=>x.title===d.title&&norm(x.lines?.[0]?.[1])===norm(d.lines?.[0]?.[1]));if(!r)continue;for(let i=0;i<d.lines.length;i++){const l=d.lines[i];const v=norm(r.lines[i]?.[1])===norm(l[1])?r.lines[i]:r.lines.find(x=>norm(x[1])===norm(l[1])&&norm(x[0])===norm(l[0]));if(v?.[3])l[3]=v[3];}}
- }saved.abBankBusMediaRelease=release;
-}
-function abRepairMediaRelease(saved){
- const release='20261201-verified-r2';if(!saved||saved.abVerifiedMediaRelease===release)return;
+function abApplyDialogueRelease(saved){abRepairMediaRelease(saved);return true;}
+function abRestorePublishedMedia(saved){abRepairMediaRelease(saved,true);}
+function abSyncBankBusMedia(saved){abRepairMediaRelease(saved);}
+function abRepairMediaRelease(saved,missingOnly=false){
+ const pub=window.ABUFIRAS_PUBLISHED_STATE;if(!saved||!pub||!window.AB_MEDIA_OK||saved===pub||(!missingOnly&&saved.abVerifiedMediaRelease==='20261201-stable'))return;
  const norm=v=>String(v??'').trim().replace(/[‘’]/g,"'").replace(/\s+/g,' ').toLowerCase();
- const pub=window.ABUFIRAS_PUBLISHED_STATE;
- for(const c of saved.conversations||[]){const source=pub.conversations.find(p=>p.name===c.name);if(!source)continue;
- c.icons=c.icons||[];for(let i=0;i<(c.vocab||[]).length;i++){const j=source.vocab.findIndex(v=>norm(v[0])===norm(c.vocab[i][0]));if(j>=0&&source.icons?.[j])c.icons[i]=source.icons[j];}
- for(const d of c.dialogs||[]){const matches=source.dialogs.filter(r=>norm(r.title)===norm(d.title)&&norm(r.lines?.[0]?.[1])===norm(d.lines?.[0]?.[1]));if(matches.length!==1)continue;const r=matches[0];
- for(let i=0;i<d.lines.length;i++){const l=d.lines[i],same=v=>v&&norm(v[0])===norm(l[0])&&norm(v[1])===norm(l[1]);const found=same(r.lines[i])?[r.lines[i]]:r.lines.filter(same);if(found.length===1&&found[0][3])l[3]=found[0][3];}
- if(r.scene)d.scene=r.scene;
- }}saved.abVerifiedMediaRelease=release;
+ const eq=(a,b)=>a&&b&&norm(a[0])===norm(b[0])&&norm(a[1])===norm(b[1]);
+ for(const c of saved.conversations||[]){const src=pub.conversations.find(p=>p.name===c.name);if(!src)continue;
+ c.icons=c.icons||[];for(let i=0;i<(c.vocab||[]).length;i++){const j=src.vocab.findIndex(v=>norm(v[0])===norm(c.vocab[i][0]));if(j>=0&&src.icons?.[j]&&(!missingOnly||!c.icons[i]))c.icons[i]=src.icons[j];}
+ for(let j=0;j<(c.dialogs||[]).length;j++){const d=c.dialogs[j];const matches=src.dialogs.filter(r=>norm(r.title)===norm(d.title)&&eq(r.lines?.[0],d.lines?.[0]));const r=matches.length===1?matches[0]:null;if(!r)continue;
+ for(let k=0;k<d.lines.length;k++){const l=d.lines[k];const m=eq(r.lines[k],l)?[r.lines[k]]:r.lines.filter(v=>eq(v,l));if(m.length===1&&m[0][3]&&(!missingOnly||!l[3]))l[3]=m[0][3];}
+ if(r.scene&&(!missingOnly||!d.scene))d.scene=r.scene;
+ }}saved.abVerifiedMediaRelease='20261201-stable';
 }
 function applyStateToView(){
  abSyncBankBusMedia(state);
@@ -1359,17 +1343,6 @@ async function activateTeacherDraft(){
     state=cached;
     if(!Array.isArray(state.conversations))state.conversations=structuredClone(window.ABUFIRAS_PUBLISHED_STATE.conversations);
     abApplyDialogueRelease(state);
-    if(state.abBankLoanRelease!=='20261128-loan-fixed'){
-      const src=window.ABUFIRAS_PUBLISHED_STATE.conversations.find(c=>c.name==='البنك')?.dialogs?.[3];
-      const dst=state.conversations.find(c=>c.name==='البنك')?.dialogs?.find(d=>d.title===src?.title);
-      if(src&&dst){for(let i=0;i<dst.lines.length;i++){const l=dst.lines[i],r=src.lines[i];if(r&&r[1]===l[1]&&r[3])l[3]=r[3];}state.abBankLoanRelease='20261128-loan-fixed';}
-    }
-
-    if(state.abBankAccountRelease!=='20261128-bank26'){
-      const src=window.ABUFIRAS_PUBLISHED_STATE.conversations.find(c=>c.name==='البنك')?.dialogs?.[1];
-      const dst=state.conversations.find(c=>c.name==='البنك')?.dialogs?.find(d=>d.title===src?.title);
-      if(src&&dst){for(let i=0;i<dst.lines.length;i++){const l=dst.lines[i];const r=src.lines[i];if(r&&r[1]===l[1]&&r[3]&&!l[3])l[3]=r[3];}state.abBankAccountRelease='20261128-bank26';}
-    }
 
    }
   }catch(e){console.warn('Local teacher draft unavailable:',e);}
