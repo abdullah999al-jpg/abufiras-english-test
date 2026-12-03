@@ -25,6 +25,8 @@ window.AB_PRIORITY_FILE="abufiras-priority-2fb66b08ad567792.json";window.AB_PRIO
  const priorityKeys=new Set(window.AB_PRIORITY_KEYS||[]),persistentName='abufiras-media-immutable-v1';
  let priorityPromise=null,priorityData=null,storePromise=null,lastInput=-Infinity,warmTimer=0,warmEpoch=0;
  const MAX_READY=2;
+ const groupTasks=new Map();
+ const aborted=signal=>{if(signal?.aborted)throw new DOMException("Navigation cancelled","AbortError");};
  for(const [file,ids] of groups)ids.forEach((id,pos)=>{const p=window.ABIMG[id];if(typeof p==='string'&&!index.has(p))index.set(p,{file,pos,count:ids.length});});
  window.AB_MEDIA_OK=window.AB_MEDIA_OK&&index.size===new Set(window.ABIMG).size&&window.ABIMG.every(p=>index.has(p));
  function markInput(){lastInput=performance.now();}
@@ -35,21 +37,22 @@ window.AB_PRIORITY_FILE="abufiras-priority-2fb66b08ad567792.json";window.AB_PRIO
  function yieldUI(maxWait=450,quiet=100){return new Promise(resolve=>{const start=performance.now();function check(){const now=performance.now();if(now-start>=maxWait){resolve();return;}if(now-lastInput<quiet){setTimeout(check,Math.min(quiet,Math.max(8,maxWait-(now-start))));return;}if(typeof requestIdleCallback==='function')requestIdleCallback(()=>{if(performance.now()-lastInput<quiet&&performance.now()-start<maxWait)check();else resolve();},{timeout:Math.max(1,maxWait-(now-start))});else setTimeout(()=>{if(performance.now()-lastInput<quiet&&performance.now()-start<maxWait)check();else resolve();},16);}setTimeout(check,0);});}
  // Use a same-file blob worker when permitted; fallback works without Worker or idle APIs (including Safari configurations).
  let parser=null,parserDisabled=false,jobId=0;const jobs=new Map();
- function abParserWorker(){self.onmessage=e=>{const {id,text}=e.data;try{const a=JSON.parse(text);if(!Array.isArray(a)){self.postMessage({id,value:a,done:true});return;}let i=0;function chunk(){try{let start=i,bytes=0;while(i<a.length&&i-start<16&&(i===start||bytes<384000)){bytes+=typeof a[i]==='string'?a[i].length:1;i++;}if(i>start)self.postMessage({id,chunk:a.slice(start,i)});if(i<a.length)setTimeout(chunk,0);else self.postMessage({id,done:true});}catch(err){self.postMessage({id,error:String(err)});}}chunk();}catch(err){self.postMessage({id,error:String(err)});}};}
+ function abParserWorker(){const running=new Set();self.onmessage=e=>{if(e.data.cancel!==undefined){running.delete(e.data.cancel);return;}const {id,text}=e.data;running.add(id);try{const a=JSON.parse(text);if(!Array.isArray(a)){running.delete(id);self.postMessage({id,value:a,done:true});return;}let i=0;function chunk(){if(!running.has(id))return;try{let start=i,bytes=0;while(i<a.length&&i-start<16&&(i===start||bytes<384000)){bytes+=typeof a[i]==='string'?a[i].length:1;i++;}if(i>start)self.postMessage({id,chunk:a.slice(start,i)});if(i<a.length)setTimeout(chunk,0);else{running.delete(id);self.postMessage({id,done:true});}}catch(err){running.delete(id);self.postMessage({id,error:String(err)});}}chunk();}catch(err){running.delete(id);self.postMessage({id,error:String(err)});}};}
  function disableParser(){parserDisabled=true;if(parser){parser.terminate();parser=null;}for(const j of jobs.values()){clearTimeout(j.timer);j.reject(Error('worker unavailable'));}jobs.clear();}
  function getParser(){if(parserDisabled||typeof Worker!=='function'||typeof URL.createObjectURL!=='function')return null;if(parser)return parser;let u;try{u=URL.createObjectURL(new Blob(['('+abParserWorker.toString()+')()'],{type:'text/javascript'}));parser=new Worker(u);parser.onmessage=e=>{const m=e.data,j=jobs.get(m.id);if(!j)return;if(m.error){clearTimeout(j.timer);jobs.delete(m.id);j.reject(Error(m.error));return;}if(m.chunk)j.parts.push(...m.chunk);if(m.done){clearTimeout(j.timer);jobs.delete(m.id);j.resolve(Object.prototype.hasOwnProperty.call(m,'value')?m.value:j.parts);}};parser.onerror=()=>disableParser();parser.onmessageerror=()=>disableParser();return parser;}catch(e){disableParser();return null;}finally{if(u)URL.revokeObjectURL(u);}}
- async function parseResponse(r,heavy){if(!heavy)return r.json();let text=await r.text();await yieldUI(350,90);const w=getParser();if(w&&text.length>500000){try{return await new Promise((resolve,reject)=>{const id=++jobId,timer=setTimeout(()=>disableParser(),15000);jobs.set(id,{resolve,reject,parts:[],timer});try{w.postMessage({id,text});}catch(e){clearTimeout(timer);jobs.delete(id);reject(e);}});}catch(e){/* fallback to local parser */}}await yieldUI(350,100);return JSON.parse(text);}
+ async function parseResponse(r,heavy,signal){aborted(signal);if(!heavy)return r.json();let text=await r.text();aborted(signal);await yieldUI(350,90);aborted(signal);const w=getParser();if(w&&text.length>500000){try{return await new Promise((resolve,reject)=>{const id=++jobId,timer=setTimeout(()=>disableParser(),15000);const cancel=()=>{clearTimeout(timer);jobs.delete(id);try{w.postMessage({cancel:id});}catch(_){}reject(new DOMException('Navigation cancelled','AbortError'));};const clean=()=>signal?.removeEventListener('abort',cancel);jobs.set(id,{resolve:v=>{clean();resolve(v);},reject:e=>{clean();reject(e);},parts:[],timer});signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted){cancel();return;}try{w.postMessage({id,text});}catch(e){clearTimeout(timer);jobs.delete(id);clean();reject(e);}});}catch(e){aborted(signal);/* fallback to local parser */}}await yieldUI(350,100);aborted(signal);return JSON.parse(text);}
  function store(){if(!storePromise)storePromise=Promise.resolve().then(()=>window.caches?caches.open(persistentName):null).catch(()=>null);return storePromise;}
  function logicalName(file){return file.replace(/-[a-f0-9]{16}\.json$/,'.json');}
  async function remember(st,url,response,file){try{await yieldUI(750,150);await st.put(url,response);const keys=await st.keys();for(const req of keys){const old=new URL(req.url).pathname.split('/').pop();if(req.url!==url&&logicalName(old)===logicalName(file))await st.delete(req);}}catch(e){/* quota/private mode: ordinary HTTP cache still works */}}
- async function fetchValidated(file,valid,heavy=false){const url=new URL(file,document.baseURI).href,st=await store();if(st){try{const saved=await st.match(url);if(saved){const a=await parseResponse(saved,heavy);if(valid(a))return a;await st.delete(url);}}catch(e){try{await st.delete(url);}catch(_){}}}const r=await fetch(url,{cache:'default'});if(!r.ok)throw Error('ملف صور غير متاح: '+file);let copy=null;if(st)try{copy=r.clone();}catch(_){}let a;try{a=await parseResponse(r,heavy);if(!valid(a))throw Error('ملف صور غير مكتمل: '+file);}catch(e){if(copy)copy.body?.cancel().catch(()=>{});throw e;}if(copy)void remember(st,url,copy,file);return a;}
+ async function fetchValidated(file,valid,heavy=false,signal){aborted(signal);const url=new URL(file,document.baseURI).href,st=await store();aborted(signal);if(st){try{const saved=await st.match(url);aborted(signal);if(saved){const a=await parseResponse(saved,heavy,signal);aborted(signal);if(valid(a))return a;await st.delete(url);}}catch(e){aborted(signal);try{await st.delete(url);}catch(_){}}}aborted(signal);const r=await fetch(url,{cache:'default',signal});if(!r.ok)throw Error('ملف صور غير متاح: '+file);let copy=null;if(st)try{copy=r.clone();}catch(_){}let a;try{a=await parseResponse(r,heavy,signal);aborted(signal);if(!valid(a))throw Error('ملف صور غير مكتمل: '+file);}catch(e){if(copy)copy.body?.cancel().catch(()=>{});throw e;}if(copy)void remember(st,url,copy,file);return a;}
  function readReady(file){const a=ready.get(file);if(a){ready.delete(file);ready.set(file,a);}return a;}
- function getGroup(entry){const existing=readReady(entry.file);if(existing)return Promise.resolve(existing);if(pendingGroups.has(entry.file))return pendingGroups.get(entry.file);const promise=fetchValidated(entry.file,a=>Array.isArray(a)&&a.length===entry.count&&a.every(v=>typeof v==='string'&&/^data:image\//.test(v)),true).then(a=>{ready.set(entry.file,a);while(ready.size>MAX_READY)ready.delete(ready.keys().next().value);return a;}).finally(()=>pendingGroups.delete(entry.file));pendingGroups.set(entry.file,promise);return promise;}
+ function getGroup(entry,ui=false){const existing=readReady(entry.file);if(existing)return Promise.resolve(existing);if(pendingGroups.has(entry.file)){if(!ui)groupTasks.get(entry.file).pinned=true;return pendingGroups.get(entry.file);}const task={controller:new AbortController(),pinned:!ui};groupTasks.set(entry.file,task);const signal=task.controller.signal;const promise=fetchValidated(entry.file,a=>Array.isArray(a)&&a.length===entry.count&&a.every(v=>typeof v==='string'&&/^data:image\//.test(v)),true,signal).then(a=>{aborted(signal);ready.set(entry.file,a);while(ready.size>MAX_READY)ready.delete(ready.keys().next().value);return a;}).finally(()=>{if(groupTasks.get(entry.file)===task){groupTasks.delete(entry.file);pendingGroups.delete(entry.file);}});pendingGroups.set(entry.file,promise);return promise;}
+ window.abLeaveWordMedia=function(){window.abCancelWarm();for(const [file,task] of groupTasks){if(/^abufiras-pack-(verbs|adjectives)(?:-|\.)/.test(file)&&!task.pinned){groupTasks.delete(file);pendingGroups.delete(file);task.controller.abort();}}};
  function loadPriority(){if(priorityData)return Promise.resolve(priorityData);if(!window.AB_PRIORITY_FILE||!priorityKeys.size)return Promise.resolve({});if(!priorityPromise){priorityPromise=fetchValidated(window.AB_PRIORITY_FILE,a=>a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length===priorityKeys.size&&[...priorityKeys].every(k=>typeof a[k]==='string'&&/^data:image\//.test(a[k]))).then(a=>(priorityData=a)).catch(()=>{priorityPromise=null;return {};});}return priorityPromise;}
  window.abGetPriority=loadPriority;
  window.abResolveImage=async function(src){if(!pattern.test(src||''))return src;const e=index.get(src);if(!e)throw Error('الصورة غير موجودة في الفهرس: '+src);return (await getGroup(e))[e.pos];};
  window.abCancelWarm=function(){warmEpoch++;clearTimeout(warmTimer);};
- window.abWarmSection=function(src){window.abCancelWarm();if(!pattern.test(src||'')||navigator.connection?.saveData)return;const e=index.get(src);if(!e||ready.has(e.file)||pendingGroups.has(e.file))return;const epoch=warmEpoch;warmTimer=setTimeout(async()=>{await yieldUI(1200,220);if(epoch!==warmEpoch||document.hidden||pendingGroups.size)return;await loadPriority();if(epoch===warmEpoch&&!document.hidden&&!pendingGroups.size)void getGroup(e).catch(()=>{});},650);};
+ window.abWarmSection=function(src){window.abCancelWarm();if(!pattern.test(src||'')||navigator.connection?.saveData)return;const e=index.get(src);if(!e||ready.has(e.file)||pendingGroups.has(e.file))return;const epoch=warmEpoch;warmTimer=setTimeout(async()=>{await yieldUI(1200,220);if(epoch!==warmEpoch||document.hidden||pendingGroups.size)return;await loadPriority();if(epoch===warmEpoch&&!document.hidden&&!pendingGroups.size)void getGroup(e,true).catch(()=>{});},650);};
  function failure(im,err){console.warn(err);im.dispatchEvent(new Event('error'));}
  const lazy=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){lazy.unobserve(e.target);const run=e.target.__abDeferred;if(run){delete e.target.__abDeferred;run();}}},{rootMargin:'180px'}):null;
  window.abSetImage=function(im,src,defer=false){const token={};tokens.set(im,token);if(lazy)lazy.unobserve(im);delete im.__abDeferred;delete im.dataset.abPreview;if(!pattern.test(src||'')){im.src=src||'';return;}im.removeAttribute('src');const initiallyConnected=im.isConnected;const active=()=>tokens.get(im)===token&&(im.isConnected||!initiallyConnected);
@@ -57,9 +60,10 @@ window.AB_PRIORITY_FILE="abufiras-priority-2fb66b08ad567792.json";window.AB_PRIO
    try{if(!e)throw Error('الصورة غير موجودة في الفهرس: '+src);const available=readReady(e.file);if(available){if(active()){finished=true;im.src=available[e.pos];}return;}
     // A pending pack is not a ready pack: always display an available preview first.
     if(priorityKeys.has(src)){if(priorityData)show(priorityData);else{const p=loadPriority();p.then(show);if(!pendingGroups.has(e.file)){let timeout;await Promise.race([p,new Promise(ok=>{timeout=setTimeout(ok,2400);})]);clearTimeout(timeout);}}}
-    if(!active())return;const full=await window.abResolveImage(src);finished=true;if(active()){delete im.dataset.abPreview;im.src=full;}
-   }catch(err){finished=true;if(active()){if(preview)console.warn(err);else failure(im,err);}}
+    if(!active())return;const full=(await getGroup(e,true))[e.pos];finished=true;if(active()){delete im.dataset.abPreview;im.src=full;}
+   }catch(err){finished=true;if(err?.name==='AbortError')return;if(active()){if(preview)console.warn(err);else failure(im,err);}}
   };if(defer&&lazy&&im.isConnected){im.__abDeferred=run;lazy.observe(im);}else void run();};
+ window.abReleaseImage=function(im){if(!im)return;if(lazy)lazy.unobserve(im);tokens.delete(im);delete im.__abDeferred;delete im.dataset.abPreview;im.removeAttribute('src');im.removeAttribute('data-ab-src');};
  function scan(node){if(node.nodeType!==1||!node.isConnected)return;const take=im=>{const src=im.getAttribute('data-ab-src');if(src!==null){im.removeAttribute('data-ab-src');const current=im.hasAttribute('data-ab-current')&&!im.closest('.hidden');if(current)im.loading='eager';window.abSetImage(im,src,!current&&im.loading==='lazy');}};if(node.matches('img[data-ab-src]'))take(node);node.querySelectorAll('img[data-ab-src]').forEach(take);}
  function release(n){if(n.nodeType!==1||n.isConnected)return;const clear=im=>{if(lazy)lazy.unobserve(im);tokens.delete(im);delete im.__abDeferred;};if(n.matches('img'))clear(n);n.querySelectorAll('img').forEach(clear);}
  const observer=new MutationObserver(records=>{for(const r of records){for(const n of r.removedNodes)release(n);for(const n of r.addedNodes)scan(n);}});observer.observe(document.documentElement,{childList:true,subtree:true});
@@ -894,18 +898,26 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
             currentCategory = category;
             document.getElementById('app-title').textContent = category === 'verbs' ? 'الأفعال اليومية' : 'الصفات';
             document.title = (category === 'verbs' ? 'الأفعال' : 'الصفات') + ' - منصة تعليم الانجليزي';
-            loadCategoryData();
             document.getElementById('home-view').classList.add('hidden');
             const app = document.getElementById('learning-app');
             app.classList.remove('hidden'); app.classList.add('flex');
+            loadCategoryData(false);
             switchStudentMode('cards');
         }
 
         function goHome() {
-            if(continuousReading)stopContinuousReading();
+            const wasReading=continuousReading;
+            if(wasReading)stopContinuousReading();
             const app = document.getElementById('learning-app');
             app.classList.add('hidden'); app.classList.remove('flex');
             document.getElementById('home-view').classList.remove('hidden');
+            // Drop only the old word view's image nodes, not its saved data or cache.
+            app.querySelectorAll('img').forEach(im=>window.abReleaseImage(im));
+            document.getElementById('card-image-container').replaceChildren();
+            document.getElementById('grid-content-container').replaceChildren();
+            window.abLeaveWordMedia();
+            const synth=window.speechSynthesis;
+            if(!wasReading&&synth&&(synth.speaking||synth.pending||synth.paused))synth.cancel();
             switchRole('student');
         }
 
@@ -1056,6 +1068,7 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
 
         // Cards
         function renderStudentView() {
+            if(document.getElementById('learning-app').classList.contains('hidden'))return;
             const filtered = getFilteredCards();
             if (filtered.length === 0) {
                 document.getElementById('card-word').textContent = "لا يوجد"; document.getElementById('card-translation').textContent = "كلمات";
@@ -1349,7 +1362,7 @@ window.syncData=async function(){await persist();};
 window.cvSaveOnly=async function(){await persist(true);};
 window.cvRequestAccess=async function(){if(!state)return alert("انتظر تحميل المنصة");if(!teacherAuthenticated){const pin=prompt("🔒 أدخل رمز دخول المعلم");if(pin===null)return;if(pin!=="0582300855")return alert("رمز الدخول غير صحيح");await activateTeacherDraft();teacherAuthenticated=true;}cvEdit();};
 window.debouncedSync=function(){persist();};
-window.loadCategoryData=function(){if(!state)state=structuredClone(window.ABUFIRAS_PUBLISHED_STATE||baseState());appCategories=structuredClone(currentCategory==='verbs'?state.catsVerbs:state.catsAdj);appCards=structuredClone(currentCategory==='verbs'?state.verbs:state.adj);currentCardIndex=0;audioCurrentIndex=0;currentCardsFilter='all';activeGridCategory=null;renderStudentView();updateDropdowns();};
+window.loadCategoryData=function(render=true){if(!state)state=structuredClone(window.ABUFIRAS_PUBLISHED_STATE||baseState());appCategories=structuredClone(currentCategory==='verbs'?state.catsVerbs:state.catsAdj);appCards=structuredClone(currentCategory==='verbs'?state.verbs:state.adj);currentCardIndex=0;audioCurrentIndex=0;currentCardsFilter='all';activeGridCategory=null;if(render)renderStudentView();updateDropdowns();};
 window.promptTeacherAccess=async function(){if(!state)return alert('انتظر تحميل المنصة');const pin=prompt('🔒 أدخل رمز دخول المعلم');if(pin===null)return;if(pin!=='0582300855'){alert('رمز الدخول غير صحيح');return;}await activateTeacherDraft();teacherAuthenticated=true;window.switchRole('teacher');};
 window.switchRole=function(role){const teacher=role==='teacher';if(teacher&&!teacherAuthenticated)return window.promptTeacherAccess();document.getElementById('student-view').classList.toggle('hidden',teacher);document.getElementById('teacher-view').classList.toggle('hidden',!teacher);document.getElementById('role-btn-teacher').className=teacher?'px-4 py-2 rounded-xl bg-brand-600 text-white shadow font-black':'px-4 py-2 rounded-xl text-slate-600';document.getElementById('role-btn-student').className=!teacher?'px-4 py-2 rounded-xl bg-brand-600 text-white shadow font-black':'px-4 py-2 rounded-xl text-slate-600';document.getElementById('btn-reset-data').classList.toggle('hidden',!teacher);if(teacher){renderTeacherView();status('💾 حفظ محلي + تصدير للنشر');}};
 window.resetDataForce=async function(){if(!confirm('إلغاء جميع التعديلات المحلية والعودة إلى محتوى النسخة المنشورة؟'))return;state=structuredClone(window.ABUFIRAS_PUBLISHED_STATE||baseState());state.conversations=structuredClone(CV_DATA);window.loadCategoryData();await persist();renderTeacherView();alert('تمت استعادة بيانات النسخة المنشورة محليًا.');};
