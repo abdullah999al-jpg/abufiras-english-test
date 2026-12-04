@@ -1636,11 +1636,11 @@ function cvDialog(i,j){
  const roles=[...new Set(lines.map(cvRoleName))], roleLabel=n=>String(lines.find(v=>cvRoleName(v)===n)?.[0]||n);
  let k=0,mode='watch',role=roles[0],revealed=false,hint=false,running=false,timer=null,quiz=[],qi=0,score=0,answer=null,finished=false;
  let imageNode=null,imageKey=null;
- let micState="idle",micResult=null,micMessage="",recognizer=null,micTimeout=null;
+ let micState="idle",micResult=null,micMessage="",recognizer=null,micTimeout=null,micFallback=false,micSource="direct";
  const root=cvEl('div','','cv5',b);
  const alive=()=>root.isConnected&&!document.getElementById('conv-view').hidden;
  const stop=()=>{clearTimeout(timer);timer=null;running=false;cvStop();};
- function resetMic(){micState="idle";micResult=null;micMessage="";}
+ function resetMic(){micState="idle";micResult=null;micMessage="";micFallback=false;micSource="direct";}
  function schedule(fn,ms){clearTimeout(timer);const t=cvToken;timer=setTimeout(()=>{timer=null;if(alive()&&running&&cvToken===t)fn();},ms);}
  function speak(v,done){if(!v||!alive())return;if(!window.speechSynthesis){stop();draw();status('النطق غير مدعوم على هذا الجهاز.');return;}const t=cvToken;const complete=()=>{if(alive()&&t===cvToken&&done)done();};try{cvSpeakLine(i,d,v,complete);const u=cvActiveUtterance;if(u){const original=u.onerror;u.onerror=e=>{if(original)original(e);if(alive()&&t===cvToken){stop();draw();status('تعذر تشغيل الصوت. اضغط استمع للمحاولة مجددًا.');}};}}catch(e){stop();draw();status('تعذر تشغيل الصوت على هذا الجهاز.');}}
  function status(t){const el=root.querySelector('.cv5-live')||root.querySelector('.cv5-status');if(el)el.textContent=t;}
@@ -1657,17 +1657,23 @@ function cvDialog(i,j){
  function image(p,v){const key=v[3];if(imageNode&&key&&imageKey===key){p.appendChild(imageNode);return;}cvVisual(p,key,CV_DATA[i].emoji+' 💬','cvscenepic');imageNode=p.lastElementChild;imageKey=key;}
  function drawMic(card,v){
  const panel=cvEl('div','','cv5-mic',card);const C=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!C||!window.isSecureContext){cvEl('p','التقييم الصوتي غير متاح في هذا المتصفح. يمكنك التكرار والمتابعة يدويًا.','cv5-status',panel);return;}
- cvEl('p','اختياري: قد يرسل المتصفح الصوت إلى خدمة التعرف على الكلام. المنصة لا تحفظ الصوت أو النص؛ تابع يدويًا إذا لم ترغب في استخدام الميكروفون.','cv5-mic-note',panel);
+ const supported=!!C&&window.isSecureContext;
+ cvEl('p','اختياري: قد يعالج المتصفح أو لوحة المفاتيح الصوت عبر خدمة خارجية. المنصة لا تحفظ الصوت أو النص.','cv5-mic-note',panel);
  const row=cvEl('div','','cv5-controls cv5-inline',panel);
  if(micState==='listening'){btn(row,'⏹ إنهاء الاستماع',()=>{try{recognizer?.stop()}catch(e){if(cvMicAbort)cvMicAbort(true)}});btn(row,'إلغاء',()=>{if(cvMicAbort)cvMicAbort(true)});}
- else btn(row,micResult||micMessage?'🎙 إعادة المحاولة':'🎙 تحدث الآن',()=>startMic(v),true);
+ else {if(supported)btn(row,micResult||micMessage?'🎙 إعادة المحاولة':'🎙 تحدث الآن',()=>startMic(v),true);else cvEl('p','التعرف المباشر غير متاح في هذا المتصفح.','cv5-status',panel);
+ btn(row,'⌨️ الإملاء البديل',()=>{const resume=running;stop();running=resume;micFallback=!micFallback;micResult=null;micMessage='';draw();if(micFallback)root.querySelector('.cv5-dictation')?.focus();});}
+ if(micFallback&&micState!=='listening'){
+ cvEl('p','اختر لوحة المفاتيح الإنجليزية، واضغط ميكروفون لوحة المفاتيح وتحدث. ثم اضغط تقييم النص. يمكنك الكتابة أيضًا.','cv5-mic-note',panel);
+ const field=cvEl('textarea','','cv5-dictation',panel);field.dir='ltr';field.lang='en-US';field.rows=2;field.maxLength=1000;field.autocomplete='off';field.autocapitalize='off';field.spellcheck=false;field.placeholder='Speak or type here';field.setAttribute('aria-label','نص الإملاء الإنجليزي');field.style.cssText='width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:16px;background:white';
+ btn(panel,'تقييم النص',()=>{const heard=field.value.trim();if(!heard){field.focus();return;}micSource='dictation';micResult={heard,match:cvSpeechMatch(v[1],heard)};micMessage='';micFallback=false;draw();},true);
+ }
  const live=cvEl('div','','cv5-mic-live',panel);live.setAttribute('role','status');live.setAttribute('aria-live','polite');
- if(micState==='listening')cvEl('p','جاري الاستماع… قل الجملة الإنجليزية ثم توقف.','cv5-status',live);
+ if(micState==='listening')cvEl('p','جاري تجهيز الميكروفون… انتظر إشارة بدء الاستماع.','cv5-status',live);
  if(micMessage)cvEl('p',micMessage,'cv5-status',live);
  if(!micResult)return;
  const result=micResult;cvEl('strong','تطابق الكلمات: '+result.match.score+'%','cv5-mic-score',live);
- cvEl('p','ما تعرّف عليه المتصفح:','cv5-status',live);const heard=cvEl('p',result.heard,'cv5-heard',live);heard.dir='ltr';
+ cvEl('p',micSource==='dictation'?'النص المُدخل (إملاء أو كتابة، وليس تقييمًا صوتيًا مباشرًا):':'ما تعرّف عليه المتصفح:','cv5-status',live);const heard=cvEl('p',result.heard,'cv5-heard',live);heard.dir='ltr';
  const target=cvEl('div','','cv5-wordlist',live);target.dir='ltr';for(const w of result.match.words){const item=cvEl('span',w.word,'cv5-word '+w.kind,target);item.title=w.kind==='ok'?'مطابقة':w.kind==='missing'?'لم يتعرف عليها المتصفح':'تعرّف على: '+w.heard;if(w.kind==='different')cvEl('small',' ↔ '+w.heard,'',item);}
  cvEl('p','أخضر: مطابق · أحمر: ناقص · برتقالي: مختلف','cv5-mic-note',live);
  if(result.match.extra.length){const ex=cvEl('p','كلمات زائدة: '+result.match.extra.join(' '),'cv5-status',live);ex.dir='auto';}
@@ -1676,18 +1682,23 @@ function cvDialog(i,j){
  }
  function startMic(v){
  const C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C||!alive()||!window.isSecureContext)return;
+ if(cvActiveUtterance){const resume=running;stop();running=resume;resetMic();micMessage='تم إيقاف صوت النموذج. اضغط إعادة المحاولة بعد توقف الصوت تمامًا.';draw();return;}
  const resume=running;stop();running=resume;resetMic();let r;
- try{r=new C();r.lang='en-US';r.continuous=false;r.interimResults=false;r.maxAlternatives=1;}catch(e){micMessage='تعذر تشغيل الميكروفون. يمكنك المتابعة يدويًا.';draw();return;}
- recognizer=r;micState='listening';let transcript='';const line=k,activeMode=mode;
+ try{r=new C();r.lang='en-US';r.continuous=false;r.interimResults=true;r.maxAlternatives=1;}catch(e){micMessage='تعذر تشغيل الميكروفون. يمكنك المتابعة يدويًا.';draw();return;}
+ recognizer=r;micState='listening';let transcript='',partial='';const line=k,activeMode=mode;
  const current=()=>recognizer===r&&alive()&&k===line&&mode===activeMode;
- const release=abort=>{clearTimeout(micTimeout);micTimeout=null;if(recognizer===r)recognizer=null;if(cvMicAbort===cancel)cvMicAbort=null;r.onresult=r.onerror=r.onend=r.onstart=null;if(abort)try{r.abort()}catch(e){}};
+ const release=abort=>{clearTimeout(micTimeout);micTimeout=null;if(recognizer===r)recognizer=null;if(cvMicAbort===cancel)cvMicAbort=null;r.onresult=r.onerror=r.onend=r.onstart=r.onaudiostart=r.onspeechstart=null;if(abort)try{r.abort()}catch(e){}};
  const cancel=refresh=>{release(true);micState='idle';micMessage='تم إلغاء الاستماع. يمكنك المحاولة مجددًا.';if(refresh&&alive())draw();};
  cvMicAbort=cancel;
- const finish=(msg,abort)=>{if(!current()){release(true);return;}release(abort);micState='idle';if(transcript.trim()){micResult={heard:transcript.trim(),match:cvSpeechMatch(v[1],transcript)};micMessage='';}else micMessage=msg||'لم يتعرف المتصفح على كلام واضح. حاول مرة أخرى.';draw();};
- r.onresult=e=>{if(!current())return;let parts=[];for(let n=0;n<e.results.length;n++){if(e.results[n].isFinal!==false)parts.push(e.results[n][0]?.transcript||'');}transcript=parts.join(' ');};
- r.onerror=e=>{const messages={'not-allowed':'لم يتم السماح بالميكروفون. تحقق من أذونات Safari أو تابع يدويًا.','service-not-allowed':'خدمة التعرف على الكلام غير متاحة. تابع يدويًا.','audio-capture':'تعذر الوصول إلى الميكروفون. تحقق من إعدادات الجهاز.','network':'تعذر الاتصال بخدمة التعرف على الكلام. حاول مجددًا أو تابع يدويًا.','no-speech':'لم يسمع المتصفح كلامًا واضحًا. حاول مرة أخرى.'};finish(messages[e.error]||'تعذر التعرف على الكلام. حاول مجددًا أو تابع يدويًا.',true);};
+ const finish=(msg,abort)=>{if(!current()){release(true);return;}release(abort);micState='idle';if(transcript.trim()){micResult={heard:transcript.trim(),match:cvSpeechMatch(v[1],transcript)};micMessage='';}else {micMessage=msg||'لم يتعرف المتصفح على كلام واضح. حاول مرة أخرى.';if(partial.trim())micMessage+=' وصل نص مؤقت غير مؤكد؛ أعد المحاولة أو استخدم الإملاء البديل.';}draw();};
+ const liveStatus=t=>{if(current()){const el=root.querySelector('.cv5-mic-live .cv5-status');if(el)el.textContent=t;}};
+ r.onstart=()=>liveStatus('الميكروفون جاهز — تحدث الآن بالإنجليزية.');
+ r.onaudiostart=()=>liveStatus('الميكروفون جاهز — تحدث الآن بالإنجليزية.');
+ r.onspeechstart=()=>liveStatus('تم سماع صوتك… أكمل الجملة ثم توقف.');
+ r.onresult=e=>{if(!current())return;let parts=[],all=[];for(let n=0;n<e.results.length;n++){const t=e.results[n][0]?.transcript||'';all.push(t);if(e.results[n].isFinal!==false)parts.push(t);}transcript=parts.join(' ');partial=all.join(' ');liveStatus('جاري التعرف على الجملة…');};
+ r.onerror=e=>{const messages={'not-allowed':'لم يتم السماح بالميكروفون. تحقق من أذونات Safari أو تابع يدويًا.','service-not-allowed':'خدمة التعرف على الكلام غير متاحة. تابع يدويًا.','audio-capture':'تعذر الوصول إلى الميكروفون. تحقق من إعدادات الجهاز.','network':'تعذر الاتصال بخدمة التعرف على الكلام. حاول مجددًا أو تابع يدويًا.','no-speech':'لم يسمع المتصفح كلامًا واضحًا. حاول مرة أخرى.','aborted':'أوقف Safari أو الجهاز جلسة التعرف. أوقف صوت النموذج ثم أعد المحاولة، أو استخدم الإملاء البديل.','language-not-supported':'لغة التعرف الإنجليزية غير متاحة. جرّب الإملاء الإنجليزي من لوحة المفاتيح.','bad-grammar':'تعذر تهيئة خدمة التعرف على الكلام.'};finish((messages[e.error]||'تعذر التعرف على الكلام. جرّب الإملاء البديل.')+' ('+String(e.error||'unknown').slice(0,60)+')',true);};
  r.onend=()=>finish('',false);
- try{r.start();micTimeout=setTimeout(()=>{if(current())finish('انتهت مهلة الاستماع. حاول مجددًا.',true)},18000);draw();}catch(e){finish('تعذر بدء الاستماع. تحقق من إذن الميكروفون أو تابع يدويًا.',true);}
+ try{r.start();micTimeout=setTimeout(()=>{if(current())finish('انتهت مهلة الاستماع. جرّب الإملاء البديل. (timeout)',true)},25000);draw();}catch(e){finish('تعذر بدء الاستماع. تحقق من إذن الميكروفون أو استخدم الإملاء البديل. ('+String(e.name||'start-error')+')',true);}
  }
  function drawQuiz(){
   const panel=cvEl('div','','cvrow cv5-quiz',root);
