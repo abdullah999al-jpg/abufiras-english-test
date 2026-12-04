@@ -1722,28 +1722,16 @@ let saved=new Set(),prefs={rate:.9,hide:false},storageOK=true;
 try{const v=JSON.parse(localStorage.getItem(key)||'{}');saved=new Set(Array.isArray(v.saved)?v.saved.filter(x=>typeof x==='string'):[]);prefs.hide=v.hide===true;if([.75,.9,1.1].includes(v.rate))prefs.rate=v.rate;}catch(e){storageOK=false;}
 function persist(){try{localStorage.setItem(key,JSON.stringify({...prefs,saved:[...saved]}));storageOK=true;}catch(e){storageOK=false;}}
 let active=false,filter='all',index=0,pron='I',mode='positive',sub='grammar',pairIndex=0,sentence='',pairSpeech=[];
-// Training-only clear English pronunciation. No changes to the dialogue or verb engines.
+// Training-only: same default US English voice and rates as the original word engine.
 let adjSpeechToken=0,adjSpeechTimer=null;
 function adjStopSpeech(){++adjSpeechToken;if(adjSpeechTimer!==null){clearTimeout(adjSpeechTimer);adjSpeechTimer=null;}abStopWordVoice();}
-function adjBestVoice(synth){
- let voices=[];try{voices=synth.getVoices()||[];}catch(e){}
- const english=voices.filter(v=>/^en(?:[-_]|$)/i.test(v.lang||''));
- function score(v){const n=(v.name||'')+' '+(v.voiceURI||'');let points=0;
-  if(/^en[-_]US$/i.test(v.lang||''))points+=100;else if(/^en[-_]GB$/i.test(v.lang||''))points+=35;
-  if(v.localService)points+=25;if(/premium|enhanced|neural|natural/i.test(n))points+=50;
-  if(/compact|novelty|whisper|robot|eSpeak/i.test(n))points-=60;
-  if(/Samantha|Ava|Allison|Susan|Tom|Alex|Karen|Daniel/i.test(n))points+=8;
-  if(v.default)points+=3;return points;
- }
- return english.sort((a,b)=>score(b)-score(a))[0]||null;
-}
 function adjSpeakClear(lines){
  const synth=window.speechSynthesis;if(!synth||!active||!isAdj())return;
  const texts=(Array.isArray(lines)?lines:[lines]).map(x=>String(x||'').trim()).filter(Boolean);if(!texts.length)return;
  if(continuousReading)stopContinuousReading();adjStopSpeech();const token=adjSpeechToken;
- const voice=adjBestVoice(synth),rate=({0.75:0.65,0.9:0.78,1.1:0.95})[prefs.rate]||0.78;
+ const rate=([.75,.9,1.1].includes(prefs.rate)?prefs.rate:.9);
  function play(i){if(token!==adjSpeechToken||!active||!isAdj())return;
-  const u=new SpeechSynthesisUtterance(texts[i]);u.lang=voice?.lang||'en-US';if(voice)u.voice=voice;u.rate=rate;u.pitch=1;u.volume=1;abWordUtterance=u;
+  const u=new SpeechSynthesisUtterance(texts[i]);u.lang='en-US';u.rate=rate;abWordUtterance=u;
   u.onerror=()=>{if(abWordUtterance===u)abWordUtterance=null;};
   u.onend=()=>{if(token!==adjSpeechToken||abWordUtterance!==u)return;
    if(i+1>=texts.length){abWordUtterance=null;return;}
