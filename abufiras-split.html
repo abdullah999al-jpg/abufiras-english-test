@@ -1636,23 +1636,37 @@ function cvDialog(i,j){
  const roles=[...new Set(lines.map(cvRoleName))], roleLabel=n=>String(lines.find(v=>cvRoleName(v)===n)?.[0]||n);
  let k=0,mode='watch',role=roles[0],revealed=false,hint=false,running=false,timer=null,quiz=[],qi=0,score=0,answer=null,finished=false;
  let imageNode=null,imageKey=null;
+ let speechWatch=null,speechRetry=null,lastModelEnd=0,lastModelLine=-1;
  let micState="idle",micResult=null,micMessage="",recognizer=null,micTimeout=null,micFallback=false,micSource="direct",smart=false,micPhase="starting",micPartial="",micEnd=null;
  const root=cvEl('div','','cv5',b);
  const alive=()=>root.isConnected&&!document.getElementById('conv-view').hidden;
- const stop=()=>{clearTimeout(timer);timer=null;running=false;cvStop();};
+ const stop=()=>{clearTimeout(timer);clearTimeout(speechWatch);clearTimeout(speechRetry);timer=speechWatch=speechRetry=null;lastModelEnd=0;lastModelLine=-1;running=false;cvStop();};
  function resetMic(){micState="idle";micResult=null;micMessage="";micFallback=false;micSource="direct";micPhase="starting";micPartial="";}
  function schedule(fn,ms){clearTimeout(timer);const t=cvToken;timer=setTimeout(()=>{timer=null;if(alive()&&running&&cvToken===t&&!document.hidden)fn();},ms);}
- function speak(v,done){if(!v||!alive())return;if(!window.speechSynthesis){stop();draw();status('النطق غير مدعوم على هذا الجهاز.');return;}const t=cvToken;const complete=()=>{if(alive()&&t===cvToken&&done)done();};try{cvSpeakLine(i,d,v,complete);const u=cvActiveUtterance;if(u){const original=u.onerror;u.onerror=e=>{if(original)original(e);if(alive()&&t===cvToken){stop();draw();status('تعذر تشغيل الصوت. اضغط استمع للمحاولة مجددًا.');}};}}catch(e){stop();draw();status('تعذر تشغيل الصوت على هذا الجهاز.');}}
+ function speak(v,done){
+ if(!v||!alive())return;if(!window.speechSynthesis){stop();draw();status('النطق غير مدعوم على هذا الجهاز.');return;}
+ const t=cvToken,line=k,training=running&&(mode==='role'||mode==='repeat');let attempt=0;
+ const valid=()=>alive()&&t===cvToken&&k===line&&!document.hidden;
+ const fail=()=>{if(!valid())return;stop();draw();status('تعذر تشغيل الصوت. اضغط استمع للجملة للمحاولة مجددًا.');};
+ const complete=()=>{clearTimeout(speechWatch);speechWatch=null;if(!valid())return;lastModelEnd=Date.now();lastModelLine=line;if(done)done();};
+ function launch(){if(!valid())return;attempt++;try{cvSpeakLine(i,d,v,complete);const u=cvActiveUtterance;if(!u)return;
+ let started=false;const original=u.onerror;
+ const retry=()=>{if(!valid()||cvActiveUtterance!==u)return;clearTimeout(speechWatch);speechWatch=null;if(attempt>=2){fail();return;}u.onend=u.onerror=u.onstart=null;cvActiveUtterance=null;try{window.speechSynthesis.cancel()}catch(e){}status('جاري إعادة تشغيل الصوت…');speechRetry=setTimeout(launch,180);};
+ u.onerror=e=>{if(original)original(e);if(valid())fail();};
+ if(training){u.onstart=()=>{if(!valid()||cvActiveUtterance!==u)return;started=true;clearTimeout(speechWatch);speechWatch=setTimeout(()=>{if(valid()&&cvActiveUtterance===u)fail();},Math.max(12000,v[1].trim().split(/\s+/).length*1800+5000));};
+ speechWatch=setTimeout(()=>{if(!started)retry();},3200);}
+ }catch(e){fail();}}
+ launch();}
  function status(t){const el=root.querySelector('.cv5-live')||root.querySelector('.cv5-status');if(el)el.textContent=t;}
  function btn(p,label,fn,active=false){const x=cvButton(label,fn,p);x.type='button';if(active)x.classList.add('cv5-primary');return x;}
  function nav(delta,auto=false){stop();k=Math.max(0,Math.min(lines.length-1,k+delta));revealed=false;hint=false;resetMic();draw();if(auto)speak(lines[k]);}
  function nextAuto(){if(!running||!alive())return;if(k+1>=lines.length){running=false;smart=false;cvSmartPause=null;draw();status('✓ أحسنت! اكتملت المحادثة.');return;}k++;revealed=false;hint=false;resetMic();step();}
- function autoListen(v){if(!smart||!running||!alive()||document.hidden)return;status('استعد للتحدث…');schedule(()=>startMic(v,true),420);}
+ function autoListen(v){if(!smart||!running||!alive()||document.hidden)return;status('استعد للتحدث…');schedule(()=>startMic(v,true),180);}
  function step(){if(!running||!alive())return;draw();const v=lines[k];if(mode==='role'&&cvRoleName(v)===role){status(smart?'دورك الآن — سيبدأ الاستماع تلقائيًا.':'دورك الآن — قل الجملة بصوتك، ثم اضغط تم.');if(smart)autoListen(v);return;}
- status(mode==='repeat'?'استمع أولًا…':'جاري تشغيل الحوار…');speak(v,()=>{if(!running)return;if(mode==='repeat'){if(smart){autoListen(v);return;}const sec=Math.min(10,Math.max(4,Math.ceil(v[1].trim().split(/\s+/).length*.65+2)));status('كرر الجملة الآن، أو اضغط تحدث لتقييمها ('+sec+' ثوانٍ تقريبًا).');schedule(nextAuto,sec*1000);}else schedule(nextAuto,450);});}
+ status(mode==='repeat'?'استمع أولًا…':'جاري تشغيل الحوار…');speak(v,()=>{if(!running)return;if(mode==='repeat'){if(smart){autoListen(v);return;}const sec=Math.min(10,Math.max(4,Math.ceil(v[1].trim().split(/\s+/).length*.65+2)));status('كرر الجملة الآن، أو اضغط تحدث لتقييمها ('+sec+' ثوانٍ تقريبًا).');schedule(nextAuto,sec*1000);}else schedule(nextAuto,mode==='role'&&smart?160:450);});}
  function start(){stop();if(!lines.length)return;if(mode==='watch')k=0;else if(k===lines.length-1)k=0;revealed=false;hint=false;resetMic();running=true;step();}
  function roleDone(){const was=running;stop();if(k+1>=lines.length){smart=false;cvSmartPause=null;draw();status('✓ أحسنت! اكتمل التدريب.');return;}k++;revealed=false;hint=false;resetMic();if(was){running=true;step();}else draw();}
- function toggleSmart(v){if(smart){smart=false;cvSmartPause=null;stop();resetMic();draw();return;}smart=true;cvSmartPause=()=>{smart=false;stop();if(alive()){resetMic();micMessage='توقف الاستماع عند مغادرة الصفحة. فعّله مجددًا عند العودة.';draw();}};running=true;if(recognizer){draw();return;}if(cvActiveUtterance){const u=cvActiveUtterance,t=cvToken,line=k,m=mode,original=u.onend;u.onend=e=>{if(original)original(e);if(alive()&&smart&&running&&cvToken===t&&k===line&&mode===m)autoListen(v);};draw();status('سيبدأ الاستماع بعد انتهاء صوت النموذج.');return;}startMic(v,false);}
+ function toggleSmart(v){if(smart){smart=false;cvSmartPause=null;stop();resetMic();draw();return;}smart=true;cvSmartPause=()=>{smart=false;stop();if(alive()){resetMic();micMessage='توقف الاستماع عند مغادرة الصفحة. فعّله مجددًا عند العودة.';draw();}};running=true;if(recognizer){draw();return;}if(cvActiveUtterance){const u=cvActiveUtterance,t=cvToken,line=k,m=mode,original=u.onend;u.onend=e=>{if(original)original(e);if(alive()&&smart&&running&&cvToken===t&&k===line&&mode===m)autoListen(v);};draw();status('سيبدأ الاستماع بعد انتهاء صوت النموذج.');return;}if(mode==='repeat'){step();return;}startMic(v,false);}
  function questions(){const out=[];for(let n=0;n<lines.length-1;n++){const target=lines[n+1];if(!target?.[1]||!lines[n]?.[1])continue;const wrong=abQuizUnique(abQuizShuffle(lines.filter((v,x)=>x!==n+1&&abQuizKey(v[1])!==abQuizKey(target[1])&&abQuizKey(v[1])!==abQuizKey(lines[n][1]))),v=>v[1]);const same=wrong.filter(v=>cvRoleName(v)===cvRoleName(target));const other=wrong.filter(v=>cvRoleName(v)!==cvRoleName(target));const opts=[target,...same,...other].slice(0,4);if(opts.length>=2)out.push({n,target,opts:abQuizShuffle(opts)});}return abQuizShuffle(out).slice(0,10);}
  function resetQuiz(){quiz=questions();qi=score=0;answer=null;finished=false;}
  function switchMode(m){if(mode===m)return;smart=false;cvSmartPause=null;stop();mode=m;k=0;revealed=hint=false;resetMic();imageNode=null;imageKey=null;if(m==='quiz')resetQuiz();draw();}
@@ -1660,7 +1674,7 @@ function cvDialog(i,j){
  function drawMic(card,v){
  const panel=cvEl('div','','cv5-mic',card);const C=window.SpeechRecognition||window.webkitSpeechRecognition;
  const supported=!!C&&window.isSecureContext;
- cvEl('p','اختياري: قد يعالج المتصفح أو لوحة المفاتيح الصوت عبر خدمة خارجية. المنصة لا تحفظ الصوت أو النص. عند تفعيل التلقائي يستمع في دورك. انتظر انتهاء Ready ثم تحدث وتوقف؛ سيغلق المتصفح الميكروفون تلقائيًا.','cv5-mic-note',panel);
+ cvEl('p','اختياري: قد يعالج المتصفح أو لوحة المفاتيح الصوت عبر خدمة خارجية. المنصة لا تحفظ الصوت أو النص. عند تفعيل التلقائي يستمع في دورك. انتظر إشارة جاهزية الميكروفون بعد النموذج أو Ready، ثم تحدث وتوقف؛ سيغلق المتصفح الميكروفون تلقائيًا.','cv5-mic-note',panel);
  const row=cvEl('div','','cv5-controls cv5-inline',panel);
  if(micState==='listening'){btn(row,'إلغاء الاستماع',()=>{if(cvMicAbort)cvMicAbort(true)});}
  else {if(supported)btn(row,micResult||micMessage?'🎙 إعادة المحاولة':'🎙 تحدث الآن',()=>{if(smart)running=true;startMic(v,false)},true);else cvEl('p','التعرف المباشر غير متاح في هذا المتصفح.','cv5-status',panel);
@@ -1672,7 +1686,7 @@ function cvDialog(i,j){
  btn(panel,'تقييم النص',()=>{const heard=field.value.trim();if(!heard){field.focus();return;}micSource='dictation';micResult={heard,match:cvSpeechMatch(v[1],heard)};micMessage='';micFallback=false;draw();},true);
  }
  const live=cvEl('div','','cv5-mic-live',panel);live.setAttribute('role','status');live.setAttribute('aria-live','polite');
- if(micState==='listening'){const wave=cvEl('div','','cv5-mic-wave',live);wave.dataset.phase=micPhase;wave.setAttribute('aria-hidden','true');for(let n=0;n<9;n++){const bar=cvEl('i','','',wave);bar.style.setProperty('--n',n);}cvEl('p',micPhase==='starting'?'استعد — انتظر انتهاء عبارة Ready وظهور إشارة الاستماع.':micPhase==='ending'?'جاري التأكد من الكلمات…':micPhase==='speaking'?'جاري التعرف على كلامك…':'الميكروفون جاهز — تحدث الآن بالإنجليزية ثم توقف.','cv5-status',live);const interim=cvEl('p',micPartial,'cv5-mic-partial',live);interim.dir='ltr';}
+ if(micState==='listening'){const wave=cvEl('div','','cv5-mic-wave',live);wave.dataset.phase=micPhase;wave.setAttribute('aria-hidden','true');for(let n=0;n<9;n++){const bar=cvEl('i','','',wave);bar.style.setProperty('--n',n);}cvEl('p',micPhase==='starting'?'استعد — انتظر إشارة جاهزية الميكروفون.':micPhase==='ending'?'جاري التأكد من الكلمات…':micPhase==='speaking'?'جاري التعرف على كلامك…':'الميكروفون جاهز — تحدث الآن بالإنجليزية ثم توقف.','cv5-status',live);const interim=cvEl('p',micPartial,'cv5-mic-partial',live);interim.dir='ltr';}
  if(micMessage)cvEl('p',micMessage,'cv5-status',live);
  if(!micResult)return;
  const result=micResult;cvEl('strong','تطابق الكلمات: '+result.match.score+'%','cv5-mic-score',live);
@@ -1687,11 +1701,12 @@ function cvDialog(i,j){
  const C=window.SpeechRecognition||window.webkitSpeechRecognition;if(!C||!alive()||document.hidden||!window.isSecureContext||recognizer)return;
  if(cvActiveUtterance){if(automatic){status('انتظر انتهاء صوت النموذج ثم اضغط تحدث.');return;}const resume=running;stop();running=resume;resetMic();micMessage='تم إيقاف صوت النموذج. اضغط إعادة المحاولة بعد توقف الصوت تمامًا.';draw();return;}
  if(Date.now()<cvMicBlockedUntil){micMessage='جاري تحرير جلسة الميكروفون السابقة. انتظر لحظة ثم اضغط إعادة المحاولة.';draw();return;}
+ const useModelPrime=mode==='repeat'&&lastModelLine===k&&Date.now()-lastModelEnd<2500;
  const resume=running;stop();running=resume;resetMic();const session={};recognizer=session;micState='listening';micPhase='starting';
- let r=null,prime=null,primeTimer=null,watchdog=null,errorTimer=null,transcript='',partial='',failure='',pendingPartial=false,closed=false;
+ let r=null,prime=null,primeTimer=null,primeRetry=null,watchdog=null,errorTimer=null,transcript='',partial='',failure='',pendingPartial=false,closed=false;
  const line=k,activeMode=mode,token=cvToken;
  const current=()=>!closed&&recognizer===session&&alive()&&k===line&&mode===activeMode&&cvToken===token&&!document.hidden;
- function clearTimers(){clearTimeout(primeTimer);clearTimeout(watchdog);clearTimeout(errorTimer);}
+ function clearTimers(){clearTimeout(primeTimer);clearTimeout(primeRetry);clearTimeout(watchdog);clearTimeout(errorTimer);}
  function release(force){if(closed)return;closed=true;clearTimers();micEnd=null;if(recognizer===session)recognizer=null;if(cvMicAbort===cancel)cvMicAbort=null;
   if(prime){prime.onend=prime.onerror=null;if(cvActiveUtterance===prime){cvActiveUtterance=null;if(force)try{window.speechSynthesis.cancel()}catch(e){}}prime=null;}
   if(r){const old=r;r=null;old.onresult=old.onerror=old.onstart=old.onaudiostart=old.onspeechstart=old.onspeechend=old.onsoundstart=old.onsoundend=old.onaudioend=null;old.onend=null;
@@ -1702,7 +1717,7 @@ function cvDialog(i,j){
  function finish(msg='',force=false){if(!current()){release(true);return;}release(force);micState='idle';micPartial='';
   if(transcript.trim()&&!msg&&!pendingPartial){micResult={heard:transcript.trim(),match:cvSpeechMatch(v[1],transcript)};micMessage='';}
   else{micResult=null;micMessage=msg||'لم يصل كلام نهائي واضح من المتصفح. حاول مرة أخرى.';if(partial.trim())micMessage+=' نص غير مؤكد: '+partial.slice(0,250);if(automatic)micMessage+=' اضغط إعادة المحاولة أو استخدم الإملاء البديل.';}
-  draw();if(smart&&running&&micResult&&micResult.match.score===100&&cvSpeechWords(v[1]).join(' ')===cvSpeechWords(transcript).join(' ')){status('✓ تطابق كامل للكلمات — الانتقال بعد لحظة.');schedule(()=>{if(smart&&k===line&&mode===activeMode)roleDone()},1500);}
+  draw();if(smart&&running&&micResult&&micResult.match.score===100&&cvSpeechWords(v[1]).join(' ')===cvSpeechWords(transcript).join(' ')){status('✓ تطابق كامل للكلمات — الانتقال بعد لحظة.');schedule(()=>{if(smart&&k===line&&mode===activeMode)roleDone()},650);}
  }
  function liveStatus(t,phase){if(!current())return;if(phase)micPhase=phase;const el=root.querySelector('.cv5-mic-live .cv5-status');if(el)el.textContent=t;const wave=root.querySelector('.cv5-mic-wave');if(wave)wave.dataset.phase=micPhase;const field=root.querySelector('.cv5-mic-partial');if(field)field.textContent=micPartial;}
  function arm(ms,message){clearTimeout(watchdog);watchdog=setTimeout(()=>{if(current())finish(message,true)},ms);}
@@ -1722,13 +1737,20 @@ function cvDialog(i,j){
   arm(15000,'لم يبدأ المتصفح الاستماع. تحقق من الإذن ثم أعد المحاولة. (start-timeout)');try{r.start();}catch(e){finish('تعذر بدء الاستماع. تحقق من إذن الميكروفون أو استخدم الإملاء. ('+String(e.name||'start-error')+')',true);}
  }
  draw();
- // Brief audible priming before every recognition session; do not overlap synthesis and recognition.
+ // A model that just finished in repeat mode is already audible priming. Otherwise retain Ready.
+ if(useModelPrime){begin();return;}
  if(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function'){finish('النطق غير متاح لتهيئة الميكروفون. استخدم الإملاء البديل.');return;}
- try{prime=new SpeechSynthesisUtterance('Ready.');prime.lang='en-US';prime.rate=1;prime.pitch=1;prime.volume=1;cvActiveUtterance=prime;
-  prime.onend=()=>{if(!current())return;cvActiveUtterance=null;begin();};
-  prime.onerror=()=>{if(current())finish('تعذر تشغيل إشارة الاستعداد. أعد المحاولة أو استخدم الإملاء البديل.',true);};
-  primeTimer=setTimeout(()=>{if(current())finish('لم تكتمل تهيئة الصوت. أعد المحاولة أو استخدم الإملاء البديل. (audio-timeout)',true)},8000);window.speechSynthesis.speak(prime);
- }catch(e){finish('تعذر تهيئة الصوت. أعد المحاولة أو استخدم الإملاء البديل.',true);}
+ let primeAttempts=0;
+ function launchPrime(){if(!current())return;primeAttempts++;try{prime=new SpeechSynthesisUtterance('Ready.');prime.lang='en-US';prime.rate=1.12;prime.pitch=1;prime.volume=1;cvActiveUtterance=prime;const u=prime;
+ let started=false;
+ function retryPrime(){if(!current()||prime!==u)return;clearTimeout(primeTimer);if(primeAttempts>=2){finish('لم تكتمل تهيئة الصوت. أعد المحاولة أو استخدم الإملاء البديل. (audio-timeout)',true);return;}
+ u.onend=u.onerror=u.onstart=null;prime=null;if(cvActiveUtterance===u){cvActiveUtterance=null;try{window.speechSynthesis.cancel()}catch(e){}}liveStatus('جاري إعادة تهيئة الصوت…','starting');primeRetry=setTimeout(launchPrime,180);}
+ u.onstart=()=>{if(!current()||prime!==u)return;started=true;clearTimeout(primeTimer);primeTimer=setTimeout(()=>{if(current()&&prime===u)finish('لم تكتمل إشارة الاستعداد. أعد المحاولة. (audio-timeout)',true)},5000);};
+ u.onend=()=>{if(!current()||prime!==u)return;cvActiveUtterance=null;begin();};
+ u.onerror=()=>{if(current()&&prime===u)retryPrime();};
+ primeTimer=setTimeout(()=>{if(!started)retryPrime();},2800);window.speechSynthesis.speak(u);
+ }catch(e){finish('تعذر تهيئة الصوت. أعد المحاولة أو استخدم الإملاء البديل.',true);}}
+ launchPrime();
  }
  function drawQuiz(){
   const panel=cvEl('div','','cvrow cv5-quiz',root);
