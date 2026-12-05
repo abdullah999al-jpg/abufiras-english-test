@@ -521,7 +521,9 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
                                 <button onclick="playCurrentWordSound()" class="p-3 bg-brand-50 hover:bg-brand-600 text-brand-600 hover:text-white rounded-2xl shadow-sm transition-all duration-200 active:scale-95">🔊</button>
                                 <span id="card-translation" class="bg-indigo-50 text-brand-700 font-bold text-base rounded-xl px-2 py-1">يركض</span>
                             </div>
-                            <div id="card-examples-container" class="flex flex-col gap-2.5 pt-2 max-h-48 overflow-y-auto"></div>
+                            <div id="card-study-tabs" class="ab-study-tabs" role="group" aria-label="طريقة التعلم"><button type="button" data-study="word" onclick="setCardStudyView('word')">🖼️ تعلم الكلمة</button><button type="button" data-study="example" onclick="setCardStudyView('example')">📝 تعلم المثال</button></div>
+                            <div id="card-examples-container" class="flex flex-col gap-2.5 pt-2 max-h-48 overflow-y-auto" hidden></div>
+                            <div id="card-reading-options"><label for="card-reading-kind">القراءة المستمرة:</label><select id="card-reading-kind" onchange="if(continuousReading)stopContinuousReading()"><option value="words">الكلمات فقط</option><option value="examples">الأمثلة فقط</option><option value="both">الكلمات ثم الأمثلة</option></select></div>
                             <div class="flex items-center justify-between pt-4 border-t border-slate-100 mt-2">
                                 <button onclick="prevCard()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-bold text-sm transition active:scale-95">السابقة</button>
                                 <button onclick="nextCard()" class="px-6 py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-2xl font-bold text-sm shadow-lg shadow-brand-600/30 transition active:scale-95">التالية</button>
@@ -1025,6 +1027,7 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
         // 4. Core Logic
         // ==========================================
         function startApp(category) {
+            cardStudyView="word"; cardExampleIndex=0;
             window.abVerbPracticeLeave?.();window.abAdjPracticeLeave?.();
             if(continuousReading)stopContinuousReading();
             abWordRoute++;
@@ -1167,11 +1170,11 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
             if (mode === 'grid') { activeGridCategory = null; renderGridView(); }
             if (mode === 'audio') prepareAudio();
             if (mode === 'quiz') { document.getElementById('quiz-setup-view').classList.remove('hidden'); document.getElementById('quiz-active-view').classList.add('hidden'); document.getElementById('quiz-results-view').classList.add('hidden'); }
-            if (mode === 'cards') { currentCardIndex = 0; renderStudentView(); }
+            if (mode === 'cards') { if(continuousReading)stopContinuousReading(); currentCardIndex = 0; cardExampleIndex=0; renderStudentView(); }
             if(mode==='practice'){if(currentCategory==='verbs')window.abVerbPracticeEnter?.();else window.abAdjPracticeEnter?.();}
         }
 
-        function changeCardFilter(catId) { if(continuousReading)stopContinuousReading(); currentCardsFilter = catId; currentCardIndex = 0; renderStudentView(); }
+        function changeCardFilter(catId) { if(continuousReading)stopContinuousReading(); currentCardsFilter = catId; currentCardIndex = 0; cardExampleIndex=0; renderStudentView(); }
         function getFilteredCards() { if(currentCategory==='verbs' && currentCardsFilter==='ab-difficult')return appCards.filter(c=>window.abVerbIsSaved?.(c));if(currentCategory==='adjectives' && currentCardsFilter==='ab-adj-difficult')return appCards.filter(c=>window.abAdjIsSaved?.(c)); return currentCardsFilter === 'all' ? appCards : appCards.filter(c => c.categoryId === currentCardsFilter); }
 
         // Grid
@@ -1208,68 +1211,46 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
             }
         }
 
-        // Cards
-        function renderStudentView() {
+        // Cards — separate vocabulary imagery from sentence context.
+        let cardStudyView='word',cardExampleIndex=0;
+        function cardExamples(c){return (c?.examples||[]).filter(e=>e&&e.en);}
+        function setCardStudyView(view){if(continuousReading)stopContinuousReading();abStopWordVoice();cardStudyView=view==='example'?'example':'word';renderStudentView();}
+        function changeCardExample(delta){if(continuousReading)stopContinuousReading();abStopWordVoice();cardExampleIndex+=delta;renderStudentView();}
+        function renderStudentView(){
             if(document.getElementById('learning-app').classList.contains('hidden'))return;
-            const filtered = getFilteredCards();
-            if (filtered.length === 0) {
-                document.getElementById('card-word').textContent = "لا يوجد"; document.getElementById('card-translation').textContent = "كلمات";
-                document.getElementById('card-image-container').innerHTML = `<div class="w-full h-full flex items-center justify-center text-slate-500 font-bold">فارغ</div>`;
-                document.getElementById('card-examples-container').innerHTML = ''; document.getElementById('card-current-index').textContent = "0"; document.getElementById('card-total-count').textContent = "0";
-                window.abVerbSync?.();window.abAdjSync?.();return;
-            }
-            if (currentCardIndex >= filtered.length) currentCardIndex = 0;
-            const card = filtered[currentCardIndex];
-            if(activeStudentMode==='cards'&&!document.getElementById('student-view').classList.contains('hidden'))window.abUxSave?.({type:'word',cat:currentCategory,id:card.id,en:card.word,filter:currentCardsFilter,mode:'cards'});
-            const fallback = getDynamicVisualCard(card.word, card.emoji || '✨');
-            document.getElementById('card-image-container').innerHTML = `<div class="img-card-wrap"><img loading="lazy" decoding="async" data-ab-current="1" data-ab-src="${card.img || fallback}" onerror="this.onerror=null; this.src='${fallback}';" /></div>`;
-            document.getElementById('card-word').textContent = card.word; document.getElementById('card-translation').textContent = card.translation;
-            document.getElementById('card-current-index').textContent = currentCardIndex + 1; document.getElementById('card-total-count').textContent = filtered.length;
-            document.getElementById('card-examples-container').innerHTML = (card.examples || []).map(ex => `
-                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-100 flex items-center justify-between gap-3 shrink-0">
-                    <button onclick="speakEn('${(ex.en || card.word).replace(/'/g, "\\'")}')" class="p-2 bg-white text-brand-600 border rounded-xl hover:bg-brand-600 hover:text-white transition">🔊</button>
-                    <div class="flex-1 text-right"><p class="font-en font-bold text-slate-800 text-lg leading-tight">${ex.en || ('I ' + card.word.toLowerCase())}</p><p class="text-xs font-bold text-slate-500 mt-0.5">${ex.ar || ('أنا ' + card.translation)}</p></div>
-                </div>`).join('');
+            const filtered=getFilteredCards(), panel=document.getElementById('student-mode-cards'), image=document.getElementById('card-image-container'), exBox=document.getElementById('card-examples-container');
+            const isExample=cardStudyView==='example';panel.classList.toggle('ab-study-example',isExample);image.parentElement.hidden=isExample;exBox.hidden=!isExample;
+            panel.querySelectorAll('[data-study]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.study===cardStudyView)));
+            if(currentCardIndex>=filtered.length||currentCardIndex<0)currentCardIndex=0;
+            const card=filtered[currentCardIndex], examples=cardExamples(card);cardExampleIndex=Math.max(0,Math.min(cardExampleIndex,examples.length-1));
+            const ex=examples[cardExampleIndex];
+            document.getElementById('card-word').textContent=card?.word||'لا يوجد';document.getElementById('card-translation').textContent=card?.translation||'كلمات';
+            document.getElementById('card-current-index').textContent=card?currentCardIndex+1:0;document.getElementById('card-total-count').textContent=filtered.length;
+            if(card&&activeStudentMode==='cards'&&!document.getElementById('student-view').classList.contains('hidden'))window.abUxSave?.({type:'word',cat:currentCategory,id:card.id,en:card.word,filter:currentCardsFilter,mode:'cards',cardView:cardStudyView,exampleIndex:cardExampleIndex});
+            // Never request an image merely to read an example. Release the previous binding.
+            image.querySelectorAll('img').forEach(i=>window.abReleaseImage?.(i));
+            if(isExample)image.replaceChildren();else if(card){const fallback=getDynamicVisualCard(card.word,card.emoji||'✨');image.innerHTML=`<div class="img-card-wrap"><img loading="lazy" decoding="async" data-ab-current="1" data-ab-src="${card.img||fallback}" onerror="this.onerror=null; this.src='${fallback}';" /></div>`;}else image.textContent='فارغ';
+            exBox.replaceChildren();
+            if(isExample){const make=(tag,t,cl)=>{const n=document.createElement(tag);n.textContent=t;n.className=cl||'';return n;};const box=make('div','','ab-study-sentence');box.append(make('small',`مثال في سياق مستقل · ${card?currentCardIndex+1:0} / ${filtered.length}`));if(ex){const en=make('p',ex.en,'font-en ab-study-en');en.dir='ltr';en.lang='en';box.append(en,make('p',ex.ar||'','ab-study-ar'));const b=make('button','🔊 استمع للجملة','ab-study-play');b.onclick=()=>speakEn(ex.en);box.append(b);if(examples.length>1){const nav=make('div','','ab-study-exnav');const back=make('button','السابق');back.disabled=cardExampleIndex===0;back.onclick=()=>changeCardExample(-1);const next=make('button','التالي');next.disabled=cardExampleIndex===examples.length-1;next.onclick=()=>changeCardExample(1);nav.append(back,make('span',`مثال ${cardExampleIndex+1} / ${examples.length}`),next);box.append(nav);}}else box.append(make('p','لا يوجد مثال لهذا العنصر.'));exBox.append(box);}
             window.abVerbSync?.();window.abAdjSync?.();
         }
-
-        let continuousReading=false,continuousTimer=null,continuousUtterance=null;
-        function stopContinuousReading(){
-            continuousReading=false;
-            clearTimeout(continuousTimer);
-            if(continuousUtterance){continuousUtterance=null;window.speechSynthesis?.cancel();}
-            const b=document.getElementById('continuous-read-btn');if(b)b.textContent='▶️ القراءة المستمرة';
-        }
-        function toggleContinuousReading(){
-            if(continuousReading){stopContinuousReading();return;}
-            if(!('speechSynthesis' in window)){alert('المتصفح لا يدعم النطق التلقائي');return;}
-            if(!getFilteredCards().length)return;
-            continuousReading=true;
-            document.getElementById('continuous-read-btn').textContent='⏹️ إيقاف القراءة';
-            readContinuousCard();
-        }
+        let continuousReading=false,continuousTimer=null,continuousUtterance=null,continuousKind='words';
+        function stopContinuousReading(){continuousReading=false;clearTimeout(continuousTimer);if(continuousUtterance){continuousUtterance.onend=continuousUtterance.onerror=null;continuousUtterance=null;window.speechSynthesis?.cancel();}const b=document.getElementById('continuous-read-btn');if(b)b.textContent='▶️ القراءة المستمرة';}
+        function toggleContinuousReading(){if(continuousReading){stopContinuousReading();return;}if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){alert('المتصفح لا يدعم النطق التلقائي');return;}if(!getFilteredCards().length)return;abStopWordVoice();continuousKind=document.getElementById('card-reading-kind').value;cardStudyView=continuousKind==='examples'?'example':'word';cardExampleIndex=0;continuousReading=true;document.getElementById('continuous-read-btn').textContent='⏹️ إيقاف القراءة';renderStudentView();readContinuousCard();}
         function readContinuousCard(){
-            if(!continuousReading || activeStudentMode!=='cards')return;
-            const cards=getFilteredCards();if(!cards.length){stopContinuousReading();return;}
-            const card=cards[currentCardIndex%cards.length];
-            abStopWordVoice();
-            const u=new SpeechSynthesisUtterance(card.word);
-            continuousUtterance=u;
-            u.lang='en-US';u.rate=Number(document.getElementById('continuous-speed')?.value||0.9);
-            const advance=()=>{
-                if(!continuousReading || continuousUtterance!==u)return;
-                continuousTimer=setTimeout(()=>{
-                    if(!continuousReading)return;
-                    currentCardIndex=(currentCardIndex+1)%cards.length;
-                    renderStudentView();readContinuousCard();
-                },900);
-            };
-            u.onend=advance;u.onerror=advance;
-            window.speechSynthesis.speak(u);
+            if(!continuousReading||activeStudentMode!=='cards'||document.getElementById('learning-app').classList.contains('hidden')){stopContinuousReading();return;}
+            const cards=getFilteredCards(), card=cards[currentCardIndex];if(!card){stopContinuousReading();return;}
+            const examples=cardExamples(card), ex=examples[cardExampleIndex];
+            function advance(){if(!continuousReading)return;if(cardStudyView==='word'&&continuousKind==='both'&&examples.length){cardStudyView='example';cardExampleIndex=0;}else if(cardStudyView==='example'&&cardExampleIndex+1<examples.length){cardExampleIndex++;}else{currentCardIndex=(currentCardIndex+1)%cards.length;cardExampleIndex=0;cardStudyView=continuousKind==='examples'?'example':'word';}renderStudentView();readContinuousCard();}
+            const text=cardStudyView==='example'?ex?.en:card.word;
+            if(!text){if(!cards.some(c=>cardExamples(c).length)&&continuousKind==='examples'){stopContinuousReading();return;}continuousTimer=setTimeout(advance,350);return;}
+            const u=new SpeechSynthesisUtterance(text);continuousUtterance=u;u.lang='en-US';u.rate=Number(document.getElementById('continuous-speed')?.value||.9);
+            u.onend=()=>{if(continuousReading&&continuousUtterance===u){continuousUtterance=null;continuousTimer=setTimeout(advance,850);}};u.onerror=()=>{if(continuousUtterance===u)stopContinuousReading();};try{speechSynthesis.speak(u);}catch(e){stopContinuousReading();}
         }
-        function nextCard() { if(continuousReading)stopContinuousReading(); const f = getFilteredCards(); if(!f.length) return; currentCardIndex = (currentCardIndex + 1) % f.length; renderStudentView(); speakEn(f[currentCardIndex].word); }
-        function prevCard() { if(continuousReading)stopContinuousReading(); const f = getFilteredCards(); if(!f.length) return; currentCardIndex = (currentCardIndex - 1 + f.length) % f.length; renderStudentView(); speakEn(f[currentCardIndex].word); }
-        function playCurrentWordSound() { const f = getFilteredCards(); if(f[currentCardIndex]) speakEn(f[currentCardIndex].word); }
+        function moveStudyCard(delta){if(continuousReading)stopContinuousReading();const f=getFilteredCards();if(!f.length)return;currentCardIndex=(currentCardIndex+delta+f.length)%f.length;cardExampleIndex=0;renderStudentView();const c=f[currentCardIndex];const t=cardStudyView==='example'?cardExamples(c)[0]?.en:c.word;if(t)speakEn(t);}
+        function nextCard(){moveStudyCard(1);}function prevCard(){moveStudyCard(-1);}
+        function playCurrentWordSound(){const f=getFilteredCards();if(f[currentCardIndex])speakEn(f[currentCardIndex].word);}
+        window.addEventListener('pagehide',stopContinuousReading);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopContinuousReading();});
 
         // Audio
         function prepareAudio() { if(activeStudentMode==='audio'&&appCards[audioCurrentIndex]&&!document.getElementById('student-view').classList.contains('hidden'))window.abUxSave?.({type:'word',cat:currentCategory,id:appCards[audioCurrentIndex].id,en:appCards[audioCurrentIndex].word,mode:'audio'}); document.getElementById('audio-meaning-text').classList.add('hidden'); document.getElementById('audio-meaning-btn').textContent = "إظهار المعنى"; }
@@ -1852,7 +1833,7 @@ for(const r of window.abIrData||[]){for(let i=0;i<3;i++){const target={type:'irr
 return a.map(x=>({...x,hay:norm([x.en,x.ar,x.label].join(' ')),ne:norm(x.en),na:norm(x.ar)}));}
 function resolve(t){if(!t||!t.en)return null;if(t.type==='irregular')return window.abIrData.some(r=>r.base===t.en)?t:null;if(t.type==='word'||t.type==='practice'){if(!['verbs','adjectives'].includes(t.cat))return null;const cs=words(t.cat);const c=cs.find(c=>c.id===t.id&&norm(c.word)===norm(t.en))||cs.find(c=>norm(c.word)===norm(t.en));if(t.type==='practice'&&t.sub==='pairs')return {...t};return c?{...t,id:c.id,en:c.word}:null;}
 const i=CV_DATA.findIndex(c=>c.en===t.topic);if(i<0)return null;const c=CV_DATA[i];if(t.type==='vocab'){const k=norm(c.vocab?.[t.k]?.[0])===norm(t.en)?t.k:c.vocab.findIndex(v=>norm(v[0])===norm(t.en));return k<0?null:{...t,i,k};}if(t.type==='dialog'){const j=c.dialogs[t.j]?.title===t.title?t.j:c.dialogs.findIndex(d=>d.title===t.title);if(j<0)return null;const ls=c.dialogs[j].lines;const k=norm(ls[t.k]?.[1])===norm(t.en)?t.k:ls.findIndex(l=>norm(l[1])===norm(t.en));return k<0?null:{...t,i,j,k};}return null;}
-function openTarget(t){const x=resolve(t);if(!x){if(panel){notice.textContent='لم يعد هذا العنصر موجودًا في المحتوى الحالي.';}else alert('لم يعد موضع التعلم موجودًا. اختر قسمًا للبدء.');return false;}try{abStopWordVoice();}catch(e){}closeSearch(false);if(x.type==='irregular'){window.abIrOpen(x.en,x.mode,x.irForm);return true;}busy=true;let actual=x;try{if(x.type==='word'||x.type==='practice'){startApp(x.cat);if(x.type==='practice'){switchStudentMode('practice');const fn=x.cat==='verbs'?window.abUxVerbRestore:window.abUxAdjRestore;fn?.(x);}else if(x.mode==='audio'){switchStudentMode('audio');audioCurrentIndex=Math.max(0,appCards.findIndex(c=>c.id===x.id));prepareAudio();}else{const filters=$('card-category-filter');if(x.filter&&Array.from(filters.options).some(o=>o.value===x.filter)){currentCardsFilter=x.filter;filters.value=x.filter;}let cs=getFilteredCards(),idx=cs.findIndex(c=>c.id===x.id);if(idx<0){currentCardsFilter='all';filters.value='all';cs=getFilteredCards();idx=cs.findIndex(c=>c.id===x.id);}if(idx<0)throw Error('missing');currentCardIndex=idx;renderStudentView();actual={...x,filter:currentCardsFilter};if(x.example){const ex=[...$('card-examples-container').children].find(e=>norm(e.querySelector('p')?.textContent)===norm(x.example));if(ex){ex.classList.add('abux-highlight');setTimeout(()=>ex.classList.remove('abux-highlight'),1800);}}}}else{convOpen();if(x.type==='vocab')cvVocab(x.i,x.k);else cvDialog(x.i,x.j,x.k,x.mode,x.role);} }catch(e){console.warn('Resume unavailable',e);return false;}finally{busy=false;}delete actual.i;save(actual);return true;}
+function openTarget(t){const x=resolve(t);if(!x){if(panel){notice.textContent='لم يعد هذا العنصر موجودًا في المحتوى الحالي.';}else alert('لم يعد موضع التعلم موجودًا. اختر قسمًا للبدء.');return false;}try{abStopWordVoice();}catch(e){}closeSearch(false);if(x.type==='irregular'){window.abIrOpen(x.en,x.mode,x.irForm,x.example?'example':x.cardView);return true;}busy=true;let actual=x;try{if(x.type==='word'||x.type==='practice'){startApp(x.cat);if(x.type==='practice'){switchStudentMode('practice');const fn=x.cat==='verbs'?window.abUxVerbRestore:window.abUxAdjRestore;fn?.(x);}else if(x.mode==='audio'){switchStudentMode('audio');audioCurrentIndex=Math.max(0,appCards.findIndex(c=>c.id===x.id));prepareAudio();}else{const filters=$('card-category-filter');if(x.filter&&Array.from(filters.options).some(o=>o.value===x.filter)){currentCardsFilter=x.filter;filters.value=x.filter;}let cs=getFilteredCards(),idx=cs.findIndex(c=>c.id===x.id);if(idx<0){currentCardsFilter='all';filters.value='all';cs=getFilteredCards();idx=cs.findIndex(c=>c.id===x.id);}if(idx<0)throw Error('missing');currentCardIndex=idx;cardStudyView=x.example||x.cardView==='example'?'example':'word';cardExampleIndex=x.example?Math.max(0,cardExamples(cs[idx]).findIndex(e=>norm(e.en)===norm(x.example))):Math.max(0,Number(x.exampleIndex)||0);renderStudentView();actual={...x,filter:currentCardsFilter,cardView:cardStudyView,exampleIndex:cardExampleIndex};}}else{convOpen();if(x.type==='vocab')cvVocab(x.i,x.k);else cvDialog(x.i,x.j,x.k,x.mode,x.role);} }catch(e){console.warn('Resume unavailable',e);return false;}finally{busy=false;}delete actual.i;save(actual);return true;}
 function closeSearch(focus=true){if(!panel)return;panel.remove();panel=null;if(focus&&opener?.isConnected)opener.focus();}
 function pageSize(){const h=list?.clientHeight||240;return Math.max(1,Math.min(8,Math.floor(h/82)));}
 let size=3;
@@ -1866,6 +1847,23 @@ window.addEventListener('resize',resize);window.visualViewport?.addEventListener
 const home=$('home-view'), main=home.querySelector('main'), grid=main.querySelector('.grid');home.classList.add('abux-home');const tools=document.createElement('div');tools.className='abux-tools';main.insertBefore(tools,grid);const search=button(tools,'🔎 البحث الشامل',openSearch,'abux-secondary');const wrap=el(tools,'div','','abux-resume');resumeButton=button(wrap,'▶ استكمل التعلم',()=>openTarget(last),'abux-primary');updateResume();window.abUxTest={build,resolve,openTarget,openSearch,get last(){return last;}};
 })();
 </script>
+<style id="ab-study-split-style">
+.ab-study-tabs{display:flex;gap:5px;flex:none;width:100%}.ab-study-tabs button{flex:1;border:1px solid #d9e1ed;border-radius:11px;background:#f8fafc;color:#334155;font-weight:800;font-size:13px;padding:7px 4px;min-height:34px;line-height:1.2}.ab-study-tabs button[aria-pressed=true]{background:#4f46e5;color:#fff;border-color:#4f46e5}
+#student-mode-cards #card-examples-container[hidden],#student-mode-cards>div:nth-child(2)>div:first-child[hidden]{display:none!important}
+#student-mode-cards .ab-study-sentence{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;text-align:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:15px;padding:16px!important;min-height:0;flex:1;overflow-wrap:anywhere}
+#student-mode-cards #card-examples-container .ab-study-en{font-size:clamp(22px,6vw,34px)!important;line-height:1.3!important;font-weight:900;color:#17213b;text-align:center;max-width:100%}
+#student-mode-cards #card-examples-container .ab-study-ar{font-size:clamp(16px,4.5vw,22px)!important;line-height:1.4!important;color:#475569;text-align:center}
+.ab-study-sentence small{font-size:12px;color:#64748b}.ab-study-play,.ab-study-exnav button{background:#fff;border:1px solid #cbd5e1;border-radius:10px;color:#4338ca;padding:7px 12px;font-weight:800;font-size:13px}.ab-study-exnav{display:flex;align-items:center;gap:8px;font-size:12px}.ab-study-exnav button:disabled{opacity:.4}
+#card-reading-options{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:#475569;font-weight:700;flex:none}#card-reading-kind{font:inherit;border:1px solid #d9e1ed;background:white;border-radius:8px;padding:5px;max-width:65%;color:#334155}
+#student-mode-cards.ab-study-example>div:nth-child(2)>.p-6{flex:1 1 0!important;min-height:0!important;display:flex!important;flex-direction:column!important;overflow-y:auto;gap:7px!important}#student-mode-cards.ab-study-example #card-examples-container{display:flex!important;flex:1 1 auto;max-height:none!important;min-height:0!important;overflow:visible!important;padding:0!important}#student-mode-cards.ab-study-example .border-t{flex:none;margin-top:auto!important}
+#student-mode-cards:not(.ab-study-example)>div:nth-child(2)>.p-6{gap:5px!important}
+.ir-overlay .ab-study-tabs button{min-height:32px;font-size:12px}.ir-overlay .ir-study-example{flex:1 0 auto;justify-content:center;gap:8px}.ir-overlay .ir-study-example strong{font-size:clamp(20px,5.5vw,30px);line-height:1.3;overflow-wrap:anywhere}.ir-overlay .ir-study-example span{font-size:clamp(14px,4vw,19px)}.ir-study-reading select{flex:1;font-size:12px}.ir-study-reading button{font-size:12px}.ir-overlay .ir-study-reading{margin-top:auto}
+@media(max-height:600px){#student-mode-cards .ab-study-sentence{gap:5px;padding:7px!important}#student-mode-cards #card-examples-container .ab-study-en{font-size:clamp(18px,5.4vw,26px)!important}#student-mode-cards #card-examples-container .ab-study-ar{font-size:15px!important}.ab-study-tabs button{min-height:29px;padding:4px;font-size:12px}.ir-overlay .ir-study-example{gap:4px;padding:4px}.ir-overlay .ir-study-example strong{font-size:20px}.ir-overlay .ir-study-example span{font-size:14px}.ir-overlay .ir-study-reading select,.ir-overlay .ir-study-reading button{min-height:30px;padding:3px}.ir-overlay .ir-forms small{font-size:10px}}
+
+#student-mode-cards.ab-study-example>div:nth-child(2){flex:1 1 0!important;min-height:0!important;max-height:100%!important;display:flex;flex-direction:column}
+#student-mode-cards.ab-study-example{min-height:0;justify-content:flex-start}
+@media(max-height:500px){.ir-overlay .ir-shell{gap:3px}.ir-overlay main{gap:3px;padding:4px}.ir-overlay .ir-filters select{min-height:28px;padding:2px 4px}.ir-overlay .ir-line>button{min-height:29px;padding:3px 6px}.ir-overlay .ir-forms>div{gap:0;padding:2px}.ir-overlay .ir-forms button{min-height:24px;padding:2px}.ir-overlay .ir-forms small{font-size:9px}.ir-overlay .ir-study-example{gap:3px}.ir-overlay .ir-study-example button{min-height:25px;padding:2px 4px}.ir-overlay .ir-study-example strong{font-size:18px}.ir-overlay .ir-study-example span{font-size:13px}.ir-overlay .ir-study-reading select,.ir-overlay .ir-study-reading button{font-size:11px;min-height:27px}}
+</style>
 </body></html>
 <script>
 const CV_ORIGINAL=structuredClone(CV_DATA);
@@ -2294,25 +2292,36 @@ window.abReviewTest={catalog,state,choose,record,key,selectSkill,available,diffi
 @media(max-height:490px) and (min-width:580px){.ir-tabs button{font-size:11px;min-height:32px}}
 </style>
 <script id="ab-ir-ui">(function(){'use strict';
-const data=window.abIrData, $=id=>document.getElementById(id), names={AAA:'متطابقة كتابةً',ABB:'V2 = V3',ABA:'V1 = V3',ABC:'تصريفات مختلفة'},levels={easy:'مبتدئ',medium:'متوسط',hard:'متقدم'},key='abufiras_irregular_favorites_v1';let fav=new Set();try{fav=new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch(e){}let root=null,main,foot,mode='cards',idx=0,page=0,q='',pattern='all',level='all',only=false,showExample=0,auto=false,seq=0,formFilter='all',skill='mixed',number='10';
+const data=window.abIrData, $=id=>document.getElementById(id), names={AAA:'متطابقة كتابةً',ABB:'V2 = V3',ABA:'V1 = V3',ABC:'تصريفات مختلفة'},levels={easy:'مبتدئ',medium:'متوسط',hard:'متقدم'},key='abufiras_irregular_favorites_v1';let fav=new Set();try{fav=new Set(JSON.parse(localStorage.getItem(key)||'[]'));}catch(e){}let root=null,main,foot,mode='cards',idx=0,page=0,q='',pattern='all',level='all',only=false,showExample=0,studyView='word',readKind='words',readTimer=null,auto=false,seq=0,formFilter='all',skill='mixed',number='10';
 const norm=x=>String(x??'').normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').trim();
 function el(p,t,txt='',cls=''){let x=document.createElement(t);x.textContent=txt;x.className=cls;p.append(x);return x}function btn(p,t,fn,cls=''){let x=el(p,'button',t,cls);x.type='button';x.onclick=fn;return x}function select(p,arr,val,fn,label){let x=el(p,'select');x.setAttribute('aria-label',label);for(const [v,t] of arr)x.add(new Option(t,v));x.value=val;x.onchange=()=>fn(x.value);return x;}
 function matching(){let n=norm(q);return data.filter(r=>(!only||fav.has(r.base))&&(pattern==='all'||r.pattern===pattern)&&(level==='all'||r.level===level)&&(!n||norm([r.forms.join(' '),r.ar,...r.ex,...r.tr].join(' ')).includes(n)));}
-function stop(){seq++;auto=false;try{speechSynthesis.cancel();}catch(e){}}function pronounce(text){stop();try{speakEn(text);}catch(e){}}function formAudio(r,i){return r.base==='read'?(i===0?'reed':'red'):r.forms[i].split('/').join(', ');}
+function stop(){seq++;auto=false;clearTimeout(readTimer);try{speechSynthesis.cancel();}catch(e){}if(root){const b=root.querySelector("[data-ir-reading]");if(b)b.textContent="▶ قراءة مستمرة";}}function pronounce(text){stop();try{speakEn(text);}catch(e){}}function formAudio(r,i){return r.base==='read'?(i===0?'reed':'red'):r.forms[i].split('/').join(', ');}
 function sequence(r,callback){stop();let id=seq;auto=true;const list=r.forms.map((_,i)=>formAudio(r,i));function step(){if(!root||seq!==id)return;if(!list.length){auto=false;callback?.();return;}try{let u=new SpeechSynthesisUtterance(list.shift());u.lang='en-US';u.rate=.8;u.onend=step;u.onerror=()=>{auto=false};speechSynthesis.speak(u);}catch(e){auto=false;}}step();}
-function savePosition(r){if(r)window.abUxSave?.({type:'irregular',en:r.base,irForm:showExample,mode:mode==='audio'?'audio':'cards'});}function close(){stop();main?.querySelectorAll('img').forEach(i=>window.abReleaseImage?.(i));root?.remove();root=null;}
+function savePosition(r){if(r)window.abUxSave?.({type:'irregular',en:r.base,irForm:showExample,cardView:studyView,mode:mode==='audio'?'audio':'cards'});}function close(){stop();main?.querySelectorAll('img').forEach(i=>window.abReleaseImage?.(i));root?.remove();root=null;}
 function imageFor(r){const cards=window.ABUFIRAS_PUBLISHED_STATE?.verbs||[];const allowed=new Set(['begin','break','bring','build','buy','catch','choose','come','cut','draw','drink','drive','eat','fall','find','fly','give','go','grow','hear','hit','hold','leave','make','meet','pay','put','read','ride','run','see','sell','send','sing','sit','sleep','speak','take','shake','shut','slide','smell','stand','sweep','swim','teach','tear','tell','think','throw','wake','wear','win','write']);if(!allowed.has(r.base))return null;return cards.find(c=>norm(c.word)===r.base||r.base==='wake'&&norm(c.word)==='wake up')?.img;}
 function drawFilters(p){let bar=el(p,'div','','ir-filters');select(bar,[['all','كل الأنماط'],...Object.entries(names)],pattern,v=>{pattern=v;idx=page=0;draw()},'نمط التصريف');select(bar,[['all','كل المستويات'],...Object.entries(levels)],level,v=>{level=v;idx=page=0;draw()},'مستوى الصعوبة');return bar;}
-function setMode(m){stop();mode=m;page=0;idx=0;showExample=0;only=m==='favorites';q='';draw();}
+function setMode(m){stop();mode=m;page=0;idx=0;showExample=0;studyView='word';only=m==='favorites';q='';draw();}
 function star(r){if(fav.has(r.base))fav.delete(r.base);else fav.add(r.base);try{localStorage.setItem(key,JSON.stringify([...fav]));}catch(e){alert('تعذر حفظ الأفعال الصعبة على هذا الجهاز.');}draw();}
 function paginate(p,n,i,move){btn(p,'السابق',()=>move(-1)).disabled=i<=0;el(p,'b',`${n?i+1:0} / ${n}`);btn(p,'التالي',()=>move(1),'ir-primary').disabled=i>=n-1;}
-function cards(a,audio=false){if(!a.length){el(main,'p','لا توجد أفعال في هذا التصنيف.');return;}idx=Math.max(0,Math.min(idx,a.length-1));let r=a[idx];savePosition(r);let top=el(main,'div','','ir-line');el(top,'strong',r.ar+' · '+levels[r.level]);btn(top,fav.has(r.base)?'⭐ محفوظ':'☆ حفظ',()=>star(r));if(!audio){let image=imageFor(r);if(image){let im=el(main,'img','','ir-img');im.alt=r.ar;im.onerror=()=>{im.hidden=true;};window.abSetImage(im,image);}}let forms=el(main,'div','','ir-forms');r.forms.forEach((f,i)=>{let box=el(forms,'div');el(box,'small',['المصدر V1','الماضي V2','التصريف الثالث V3'][i]);let b=btn(box,f,()=>pronounce(formAudio(r,i)));b.dir='ltr';el(box,'small','🔊');});el(main,'small',names[r.pattern]+(r.base==='read'?' · المصدر /riːd/، الماضي والثالث /red/':r.base==='be'?' · am / is / are في المضارع':r.base==='show'?' · shown هو الأشهر في التصريف الثالث':''),'ir-note');let arow=el(main,'div','','ir-line');btn(arow,'🔊 التصريفات الثلاثة',()=>sequence(r),'ir-primary');if(audio){btn(arow,'▶ قراءة مستمرة',()=>{function go(){if(!root||mode!=='audio')return;if(idx>=a.length-1)return;idx++;draw();sequence(a[idx],go);}sequence(r,go);});btn(arow,'إيقاف',stop);}else{let ex=el(main,'div','','ir-example');let tabs=el(ex,'div','','ir-forms');for(let i=0;i<3;i++)btn(tabs,'V'+(i+1),()=>{showExample=i;draw()},showExample===i?'ir-primary':'');let line=el(ex,'strong',r.ex[showExample]);line.dir='ltr';el(ex,'span',r.tr[showExample]);btn(ex,'🔊 نطق المثال',()=>pronounce(r.ex[showExample]));}paginate(foot,a.length,idx,d=>{idx+=d;showExample=0;draw()});}
+function irRead(a){
+ if(auto){stop();return;}if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){alert('المتصفح لا يدعم النطق التلقائي');return;}stop();auto=true;const token=seq;let phase=readKind==='examples'?'example':'word',form=0;
+ function valid(){return root&&auto&&seq===token&&(mode==='cards'||mode==='audio');}
+ function step(){if(!valid())return;const r=a[idx];if(!r){stop();return;}studyView=phase;showExample=form;draw(true);const text=phase==='word'?formAudio(r,form):r.ex[form];try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=.8;u.onend=()=>{if(!valid())return;readTimer=setTimeout(()=>{if(!valid())return;if(form<2)form++;else if(phase==='word'&&readKind==='both'){phase='example';form=0;}else{if(idx>=a.length-1){stop();return;}idx++;form=0;phase=readKind==='examples'?'example':'word';}step();},650);};u.onerror=()=>{if(valid())stop();};speechSynthesis.speak(u);}catch(e){stop();}}
+ step();
+}
+function cards(a,audio=false){if(!a.length){el(main,'p','لا توجد أفعال في هذا التصنيف.');return;}idx=Math.max(0,Math.min(idx,a.length-1));let r=a[idx];savePosition(r);let top=el(main,'div','','ir-line');el(top,'strong',r.ar+' · '+levels[r.level]);btn(top,fav.has(r.base)?'⭐ محفوظ':'☆ حفظ',()=>star(r));
+ let view=el(main,'div','','ab-study-tabs');for(const [id,label] of [['word','🖼️ تعلم التصريفات'],['example','📝 تعلم المثال']]){let b=btn(view,label,()=>{studyView=id;draw()});b.setAttribute('aria-pressed',String(studyView===id));}
+ if(studyView==='word'&&!audio){let image=imageFor(r);if(image){let im=el(main,'img','','ir-img');im.alt=r.ar;im.onerror=()=>{im.hidden=true;};window.abSetImage(im,image);}}
+ let forms=el(main,'div','','ir-forms');r.forms.forEach((f,i)=>{let box=el(forms,'div');el(box,'small',['المصدر V1','الماضي V2','التصريف الثالث V3'][i]);let b=btn(box,f,()=>pronounce(formAudio(r,i)));b.dir='ltr';el(box,'small','🔊');});
+ if(studyView==='word'){el(main,'small',names[r.pattern]+(r.base==='read'?' · المصدر /riːd/، الماضي والثالث /red/':r.base==='be'?' · am / is / are في المضارع':r.base==='show'?' · shown هو الأشهر في التصريف الثالث':''),'ir-note');btn(main,'🔊 التصريفات الثلاثة',()=>sequence(r),'ir-primary');}else{let ex=el(main,'div','','ir-example ir-study-example');let tabs=el(ex,'div','','ir-forms');for(let i=0;i<3;i++)btn(tabs,'V'+(i+1),()=>{showExample=i;draw()},showExample===i?'ir-primary':'');let line=el(ex,'strong',r.ex[showExample]);line.dir='ltr';line.lang='en';el(ex,'span',r.tr[showExample]);btn(ex,'🔊 نطق المثال',()=>pronounce(r.ex[showExample]));}
+ let arow=el(main,'div','','ir-line ir-study-reading');select(arow,[['words','التصريفات فقط'],['examples','الأمثلة فقط'],['both','التصريفات ثم الأمثلة']],readKind,v=>{stop();readKind=v;},'نوع القراءة المستمرة');let b=btn(arow,auto?'⏹ إيقاف القراءة':'▶ قراءة مستمرة',()=>irRead(a),'ir-primary');b.dataset.irReading='1';paginate(foot,a.length,idx,d=>{idx+=d;showExample=0;draw()});}
 function table(a){const size=innerHeight<580?3:innerHeight<700?4:5;const max=Math.max(1,Math.ceil(a.length/size));page=Math.min(page,max-1);let header=el(main,'div','','ir-line');el(header,'small',a.length+' فعل');const input=el(header,'input');input.type='search';input.placeholder='بحث بأي تصريف أو معنى';input.value=q;input.oninput=()=>{q=input.value;page=0;drawTableRows()};let list=el(main,'div','','ir-table');function drawTableRows(){const a=matching();let total=Math.max(1,Math.ceil(a.length/size));page=Math.max(0,Math.min(page,total-1));header.firstChild.textContent=a.length+' فعل';list.replaceChildren();for(const r of a.slice(page*size,(page+1)*size)){let row=el(list,'article');let b=btn(row,r.forms.join('  ·  '),()=>{mode='cards';idx=matching().indexOf(r);draw()});b.dir='ltr';el(row,'span',r.ar);btn(row,'🔊',()=>sequence(r));}if(!a.length)el(list,'p','لا توجد نتائج مطابقة.');foot.replaceChildren();paginate(foot,total,page,d=>{page+=d;drawTableRows()});}drawTableRows();}
 const rules=[['المصدر V1','نستخدم المصدر بعد I / You / We / They في المضارع البسيط، وبعد can و to. مع he / she / it نضيف s أو es غالبًا.','I eat breakfast. · She eats breakfast.'],['الماضي V2','حدث انتهى في الماضي. لا نضيف ed للأفعال الشاذة. بعد did / did not نستخدم المصدر.','I went to school yesterday. · I did not go.'],['التصريف الثالث V3','نستخدمه بعد have / has / had في الأزمنة التامة، ومع be في المبني للمجهول.','I have written a letter. · The letter was written.'],['الفعل be و read','be يصبح am / is / are في المضارع، و was / were في الماضي. read تُكتب نفسها لكن نطق الماضي والثالث /red/.','I am ready. · I was ready. · I have been ready.'],['أنماط الحفظ','AAA: cut–cut–cut؛ ABB: buy–bought–bought؛ ABA: come–came–come؛ ABC: go–went–gone.','احفظ النمط ثم استخدمه في جملة.']];
 function rule(){let r=rules[page];el(main,'h2',r[0]);el(main,'p',r[1]);let b=el(main,'div',r[2],'ir-example');b.dir='auto';paginate(foot,rules.length,page,d=>{page+=d;draw()});}
 function quiz(a){el(main,'h2','اختبارات التصريفات');el(main,'p','اختر التصريف والمهارة. تُحفظ النتيجة في المراجعة الذكية وإنجازاتي.','ir-note');select(main,[['all','التصريفات الثلاثة'],['0','V1 المصدر'],['1','V2 الماضي'],['2','V3 التصريف الثالث']],formFilter,v=>formFilter=v,'التصريف');select(main,[['mixed','متنوع'],['choice','اختيار التصريف الصحيح'],['fill','إكمال الجملة كتابةً'],['listen','الاستماع'],['dictation','الإملاء'],['order','ترتيب الجملة'],['speech','التحدث']],skill,v=>skill=v,'نوع الاختبار');select(main,[['10','10 أسئلة'],['20','20 سؤالًا'],['30','30 سؤالًا'],['all','الكل']],number,v=>number=v,'عدد الأسئلة');el(main,'small',`${a.length} فعل متاح. تُستخدم جمل التصريف لتقييم كل مهارة.`,'ir-note');btn(foot,'ابدأ الاختبار',()=>{if(!a.length)return;let ids=a.map(r=>r.base);close();window.abIrQuiz(ids,formFilter,skill,number)},'ir-primary').disabled=!a.length;}
-function draw(){if(!root)return;stop();main.querySelectorAll('img').forEach(i=>window.abReleaseImage?.(i));main.replaceChildren();foot.replaceChildren();main.scrollTop=0;root.querySelectorAll('[data-ir-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.irTab===mode)));if(mode!=='rules')drawFilters(main);let a=matching();if(mode==='cards'||mode==='audio')cards(a,mode==='audio');else if(mode==='table'||mode==='favorites')table(a);else if(mode==='rules')rule();else quiz(a);}
-function open(base=null,m='cards',form=0){if(root)close();try{abStopWordVoice();}catch(e){}mode=m==='audio'?'audio':'cards';q='';pattern=level='all';only=false;idx=Math.max(0,data.findIndex(x=>x.base===base));page=0;showExample=Number.isInteger(form)?Math.max(0,Math.min(2,form)):0;root=el(document.body,'section','','ir-overlay');root.id='ab-ir-view';root.dir='rtl';root.setAttribute('aria-label','الأفعال الشاذة');let shell=el(root,'div','','ir-shell');let head=el(shell,'header','','ir-line');el(head,'h1','الأفعال الشاذة');btn(head,'🏠 الرئيسية',close);let tabs=el(shell,'nav','','ir-tabs');for(const [id,t,icon] of [['cards','البطاقات','📚'],['table','الجدول','📋'],['audio','الاستماع والتكرار','🎧'],['rules','القواعد','📖'],['quiz','الاختبارات','📝'],['favorites','الأفعال الصعبة','⭐']]){let b=btn(tabs,'',()=>setMode(id));let symbol=el(b,'span',icon,'ir-tab-icon');symbol.setAttribute('aria-hidden','true');el(b,'span',t,'ir-tab-label');b.setAttribute('aria-label',t);b.dataset.irTab=id;}main=el(shell,'main');foot=el(shell,'footer','','ir-line');draw();}
+function draw(keepReading=false){if(!root)return;if(!keepReading)stop();main.querySelectorAll('img').forEach(i=>window.abReleaseImage?.(i));main.replaceChildren();foot.replaceChildren();main.scrollTop=0;root.querySelectorAll('[data-ir-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.irTab===mode)));if(mode!=='rules')drawFilters(main);let a=matching();if(mode==='cards'||mode==='audio')cards(a,mode==='audio');else if(mode==='table'||mode==='favorites')table(a);else if(mode==='rules')rule();else quiz(a);}
+function open(base=null,m='cards',form=0,view='word'){if(root)close();try{abStopWordVoice();}catch(e){}mode=m==='audio'?'audio':'cards';studyView=view==='example'?'example':'word';q='';pattern=level='all';only=false;idx=Math.max(0,data.findIndex(x=>x.base===base));page=0;showExample=Number.isInteger(form)?Math.max(0,Math.min(2,form)):0;root=el(document.body,'section','','ir-overlay');root.id='ab-ir-view';root.dir='rtl';root.setAttribute('aria-label','الأفعال الشاذة');let shell=el(root,'div','','ir-shell');let head=el(shell,'header','','ir-line');el(head,'h1','الأفعال الشاذة');btn(head,'🏠 الرئيسية',close);let tabs=el(shell,'nav','','ir-tabs');for(const [id,t,icon] of [['cards','البطاقات','📚'],['table','الجدول','📋'],['audio','الاستماع والتكرار','🎧'],['rules','القواعد','📖'],['quiz','الاختبارات','📝'],['favorites','الأفعال الصعبة','⭐']]){let b=btn(tabs,'',()=>setMode(id));let symbol=el(b,'span',icon,'ir-tab-icon');symbol.setAttribute('aria-hidden','true');el(b,'span',t,'ir-tab-label');b.setAttribute('aria-label',t);b.dataset.irTab=id;}main=el(shell,'main');foot=el(shell,'footer','','ir-line');draw();}
 window.abIrOpen=open;window.abIrFavorite=b=>fav.has(b);window.abIrImage=imageFor;window.abIrAudio=(r,i)=>pronounce(formAudio(r,i));window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden&&root)stop()});let grid=$('home-view')?.querySelector('main .grid');if(grid){let b=btn(grid,'🔄 الأفعال الشاذة',()=>open(),'abr-launch ir-launch');grid.insertBefore(b,grid.querySelector('.abr-launch:not(.ir-launch)')||null);}window.abIrTest={data,matching,imageFor,formAudio};
 })();
 </script>
