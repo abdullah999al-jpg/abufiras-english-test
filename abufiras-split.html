@@ -434,22 +434,11 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
                 <p class="text-slate-500 font-bold text-base sm:text-lg">اختر القسم الذي تريد تعلمه</p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
-                <div class="group bg-white rounded-[2rem] p-8 border border-slate-200/80 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col items-center text-center">
-                    <div class="w-28 h-28 bg-gradient-to-tr from-brand-50 to-indigo-50 rounded-3xl flex items-center justify-center text-6xl mb-5 group-hover:scale-110 transition-transform shadow-inner border border-brand-100/50">🏃</div>
-                    <h2 class="text-2xl font-black text-slate-900 mb-2">الأفعال اليومية</h2>
-                    <p class="text-sm font-bold text-slate-500 mb-6 flex-1">تعلم أهم الأفعال الإنجليزية بالصور والنطق الصحيح</p>
-                    <button onclick="startApp('verbs')" class="px-6 py-3 bg-brand-600 text-white text-sm font-bold rounded-xl hover:bg-brand-700 transition-colors w-full shadow-lg shadow-brand-600/20 flex justify-center items-center gap-2 mb-3"><span>ابدأ التعلم الآن</span><span class="text-lg">←</span></button>
-                </div>
-
-                <div class="group bg-white rounded-[2rem] p-8 border border-slate-200/80 shadow-xl hover:shadow-2xl transition-all duration-300 flex flex-col items-center text-center">
-                    <div class="w-28 h-28 bg-gradient-to-tr from-emerald-50 to-teal-50 rounded-3xl flex items-center justify-center text-6xl mb-5 group-hover:scale-110 transition-transform shadow-inner border border-emerald-100/50">🌈</div>
-                    <h2 class="text-2xl font-black text-slate-900 mb-2">الصفات</h2>
-                    <p class="text-sm font-bold text-slate-500 mb-6 flex-1">تعلم الصفات ووصف الأشياء باللغة الإنجليزية</p>
-                    <button onclick="startApp('adjectives')" class="px-6 py-3 bg-emerald-600 text-white text-sm font-bold rounded-xl hover:bg-emerald-700 transition-colors w-full shadow-lg shadow-emerald-600/20 flex justify-center items-center gap-2 mb-3"><span>ابدأ التعلم الآن</span><span class="text-lg">←</span></button>
-                </div>
-<div class="col-span-full bg-white rounded-2xl p-4 border border-slate-200 shadow-lg flex items-center gap-3" style="grid-column:1/-1"><div class="text-3xl">💬</div><div class="flex-1"><h2 class="font-black text-slate-900">المحادثات الإنجليزية</h2><p class="text-slate-500">تعلّم الحوار في المواقف اليومية</p></div><button class="bg-violet-600 text-white rounded-xl px-4 py-3 font-bold" onclick="convOpen()">ابدأ التعلم ←</button></div>
-            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl abhome-grid" dir="rtl">
+<div class="abhome-card abhome-verbs" data-home-card="verbs"><div class="abhome-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16c0-2.5 1.7-5 4-5 2 0 3 2 3 4s-1 4-3 4-4-1-4-3Z"/><path d="M13 8c0-2.5 1.7-5 4-5 2 0 3 2 3 4s-1 4-3 4-4-1-4-3Z"/><path d="m5 21 3 .5m8-8 3 .5"/></svg></div><h2>الأفعال اليومية</h2><span class="abhome-en" lang="en" dir="ltr">Daily Verbs</span><button type="button" onclick="startApp('verbs')" aria-label="ابدأ تعلم الأفعال اليومية"><span>ابدأ التعلم</span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6-6 6 6 6m-6-6h14"/></svg></button></div>
+<div class="abhome-card abhome-adjectives" data-home-card="adjectives"><div class="abhome-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.2-2.5H18a3 3 0 0 0 3-3C21 7 17 3 12 3Z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7" r=".8"/><circle cx="15" cy="7.5" r=".8"/><circle cx="17.5" cy="11" r=".8"/></svg></div><h2>الصفات</h2><span class="abhome-en" lang="en" dir="ltr">Adjectives</span><button type="button" onclick="startApp('adjectives')" aria-label="ابدأ تعلم الصفات"><span>ابدأ التعلم</span><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6-6 6 6 6m-6-6h14"/></svg></button></div>
+<div class="col-span-full abhome-conv" data-home-card="conversations"><div class="abhome-icon"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-5 4v-4H3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M22 9v8a2 2 0 0 1-2 2h-1v3l-4-3h-4"/><path d="M6 9h8"/></svg></div><div><h2>المحادثات الإنجليزية</h2><span class="abhome-en" lang="en" dir="ltr">Conversations</span></div><button type="button" onclick="convOpen()" aria-label="ابدأ تعلم المحادثات الإنجليزية"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 6-6 6 6 6m-6-6h14"/></svg></button></div>
+</div>
         </main>
 
         <footer class="w-full py-6 text-center z-10 mt-auto border-t border-slate-200/60 bg-white/30 backdrop-blur-sm flex flex-col items-center gap-3">
@@ -1825,7 +1814,7 @@ const el=(p,t,txt='',cls='')=>{const e=document.createElement(t);e.className=cls
 function button(p,t,fn,cls=''){let b=el(p,'button',t,cls);b.type='button';b.onclick=fn;return b;}
 function save(x){if(busy||!x||!x.type||!x.en)return;const key=JSON.stringify(x);if(key===JSON.stringify(last))return;last=x;try{localStorage.setItem(KEY,key);}catch(e){}updateResume();}
 window.abUxSave=save;
-function updateResume(){if(!resumeButton)return;resumeButton.disabled=!last;resumeButton.textContent=last?'▶ استكمل التعلم':'▶ استكمل التعلم';resumeButton.title=last?'العودة إلى آخر موضع تعلم':'ابدأ التعلم أولًا لحفظ موضعك';}
+function updateResume(){if(!resumeButton)return;resumeButton.disabled=!last;resumeButton.title=last?'العودة إلى آخر موضع تعلم':'ابدأ التعلم أولًا لحفظ موضعك';}
 function words(cat){const state=window.abUxWordData?.()||window.ABUFIRAS_PUBLISHED_STATE;return state?.[cat==='verbs'?'verbs':'adj']||[];}
 function build(){const a=[];for(const cat of ['verbs','adjectives']){const label=cat==='verbs'?'الأفعال':'الصفات';for(const c of words(cat)){if(!c.word)continue;const target={type:'word',cat,id:c.id,en:c.word,filter:'all',mode:'cards'};a.push({target,en:c.word,ar:c.translation,label,scope:cat});for(const e of c.examples||[])if(e.en)a.push({target:{...target,example:e.en},en:e.en,ar:e.ar,label:label+' · مثال',scope:cat});}}
 for(const [i,t] of CV_DATA.entries()){for(const [k,v] of (t.vocab||[]).entries())a.push({target:{type:'vocab',topic:t.en,k,en:v[0]},en:v[0],ar:v[2],label:t.name+' · مفردات',scope:'conversations'});for(const [j,d] of (t.dialogs||[]).entries()){if(d.lines?.length)a.push({target:{type:'dialog',topic:t.en,title:d.title,j,k:0,en:d.lines[0][1],mode:'watch'},en:d.title,ar:'المحادثة '+(j+1),label:t.name+' · محادثة',scope:'conversations'});for(const [k,l] of (d.lines||[]).entries())if(l[1])a.push({target:{type:'dialog',topic:t.en,title:d.title,j,k,en:l[1],mode:'watch'},en:l[1],ar:l[2],label:t.name+' · جملة',scope:'conversations'});}}
@@ -2359,3 +2348,50 @@ window.abIrOpen=open;window.abIrFavorite=b=>fav.has(b);window.abIrImage=imageFor
 @media(min-height:650px){#home-view.abux-home main .grid>div:not(.col-span-full){padding:11px 8px!important}#home-view.abux-home main .grid>div:not(.col-span-full)>div:first-child{width:48px!important;height:48px!important;font-size:28px!important;margin-bottom:5px!important}#home-view.abux-home main .grid h2{font-size:17px!important}#home-view.abux-home main .grid p{font-size:11px!important}#home-view.abux-home main .grid button,#home-view.abux-home main .grid>.abr-launch,#home-view.abux-home .abux-tools button{min-height:42px!important}#home-view.abux-home main .grid{gap:8px!important}}
 @media(max-height:510px){#home-view.abux-home main{padding:4px 7px!important}#home-view.abux-home main>div:first-child{margin-bottom:5px!important}#home-view.abux-home .abux-tools{margin-bottom:5px!important}#home-view.abux-home main .grid{gap:4px!important}#home-view.abux-home main .grid>div{padding:5px 5px!important}#home-view.abux-home main .grid>div:not(.col-span-full)>div:first-child{width:30px!important;height:30px!important;font-size:21px!important;margin-bottom:2px!important}#home-view.abux-home main .grid h2{font-size:14px!important}#home-view.abux-home main .grid p{font-size:10px!important;margin-bottom:3px!important}#home-view.abux-home main .grid button,#home-view.abux-home main .grid>.abr-launch,#home-view.abux-home .abux-tools button{min-height:32px!important;padding:4px!important}#home-view.abux-home footer{padding-top:2px!important}}
 </style>
+
+
+<style id="abhome-final-design">
+#home-view.abux-home{background:linear-gradient(165deg,#f8fafc 10%,#f1f3fb 65%,#e9edfb);color:#111827}
+#home-view.abux-home main{padding:10px 12px!important;justify-content:safe center!important}
+#home-view.abux-home main>.abhome-grid,#home-view.abux-home .abux-tools{direction:rtl;max-width:42rem!important;gap:8px!important}
+#home-view.abux-home .abux-tools{margin-bottom:8px!important}
+#home-view.abux-home .abux-tools button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:14px;font-weight:850;white-space:nowrap;min-height:42px!important}
+#home-view .abux-tools svg{width:20px;height:20px;flex:none}
+#home-view.abux-home .abhome-grid>.abhome-card,#home-view.abux-home .abhome-grid>.abhome-conv,#home-view.abux-home .abhome-grid>.abr-launch{background:#fff!important;border:1px solid #e0e5ee!important;border-radius:18px!important;box-shadow:0 3px 12px #3341550c;cursor:pointer}
+#home-view .abhome-verbs{--hc:#4f46e5;--hb:#edebff;grid-column:1;grid-row:1}
+#home-view .abhome-adjectives{--hc:#059669;--hb:#e2f6ed;grid-column:2;grid-row:1}
+#home-view .abhome-conv{--hc:#7c3aed;--hb:#f0e7ff}
+#home-view.abux-home .abhome-grid .abhome-icon{display:flex!important;align-items:center;justify-content:center;width:46px!important;height:46px!important;margin:0 0 4px!important;flex:none;background:var(--hb);color:var(--hc);border-radius:14px;box-sizing:border-box}
+#home-view .abhome-icon svg{width:26px;height:26px;flex:none}
+#home-view.abux-home .abhome-grid h2{font-size:clamp(15px,4.2vw,19px)!important;line-height:1.25!important;margin:0!important;color:#111827}
+#home-view .abhome-conv .abhome-en,#home-view .abhome-label .abhome-en{text-align:right}
+#home-view .abhome-en{display:block;color:#64748b;font-size:11px;line-height:1.25;font-weight:600}
+#home-view.abux-home .abhome-grid>.abhome-card{padding:10px 8px!important;gap:4px}
+#home-view.abux-home .abhome-card>button,#home-view.abux-home .abhome-conv>button{background:var(--hc);color:white;border:0;border-radius:11px;font-weight:850;display:flex;justify-content:center;align-items:center;gap:5px;min-height:38px!important}
+#home-view .abhome-card>button{margin-top:2px!important}
+#home-view .abhome-card>button svg,#home-view .abhome-conv>button svg{width:19px;height:19px;flex:none}
+#home-view.abux-home .abhome-grid>.abhome-conv{padding:7px 10px!important;gap:9px!important}
+#home-view.abux-home .abhome-grid>.abhome-conv>.abhome-icon{margin:0!important;width:42px!important;height:42px!important}
+#home-view.abux-home .abhome-grid>.abhome-conv>button{width:42px;padding:0!important}
+#home-view.abux-home .abhome-grid>.abr-launch{display:flex;align-items:center;text-align:right;gap:9px;padding:5px 10px!important;min-height:48px!important;line-height:1.2;color:var(--hc)!important;font-family:inherit;font-weight:850}
+#home-view .abhome-grid>.ir-launch{--hc:#c2410c;--hb:#fff1e2}
+#home-view .abhome-grid>.ach-launch{--hc:#a16207;--hb:#fff4d7}
+#home-view .abhome-grid>.abr-launch:not(.ir-launch):not(.ach-launch){--hc:#4f46e5;--hb:#edebff}
+#home-view.abux-home .abhome-grid>.abr-launch .abhome-icon{width:38px!important;height:38px!important;margin:0!important;border-radius:11px}
+#home-view .abr-launch .abhome-icon svg{width:22px;height:22px}
+#home-view .abhome-label{flex:1;min-width:0;font-size:14px}
+#home-view .abr-launch>.abhome-chevron{width:19px;height:19px;flex:none}
+#home-view button:focus-visible{outline:3px solid #818cf8;outline-offset:2px}
+@media(min-height:650px){#home-view.abux-home .abhome-grid>.abhome-card{padding:14px 10px!important;gap:6px}#home-view.abux-home .abhome-grid .abhome-icon{width:56px!important;height:56px!important}#home-view .abhome-icon svg{width:30px;height:30px}#home-view.abux-home .abhome-card>button{min-height:42px!important}#home-view.abux-home .abhome-grid>.abr-launch{min-height:54px!important}#home-view .abhome-en{font-size:12px}}
+@media(max-height:540px){#home-view.abux-home main{padding:4px 7px!important}#home-view.abux-home main>.abhome-grid,#home-view.abux-home .abux-tools{gap:4px!important}#home-view.abux-home .abux-tools{margin-bottom:4px!important}#home-view.abux-home .abux-tools button{min-height:34px!important}#home-view.abux-home .abhome-grid>.abhome-card{padding:4px 5px!important;gap:2px}#home-view.abux-home .abhome-grid .abhome-icon{width:32px!important;height:32px!important;margin-bottom:0!important}#home-view .abhome-icon svg{width:20px;height:20px}#home-view.abux-home .abhome-card>button,#home-view.abux-home .abhome-conv>button{min-height:32px!important}#home-view.abux-home .abhome-grid>.abhome-conv{padding:4px 6px!important}#home-view.abux-home .abhome-grid>.abhome-conv>.abhome-icon,#home-view.abux-home .abhome-grid>.abr-launch .abhome-icon{width:30px!important;height:30px!important}#home-view.abux-home .abhome-grid>.abr-launch{min-height:36px!important;padding:3px 6px!important}#home-view .abhome-en{font-size:10px}}
+</style>
+<script id="abhome-final-icons">(()=>{
+const home=document.getElementById('home-view');if(!home)return;
+const icons={"search": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\"/><path d=\"m16 16 5 5\"/></svg>", "play": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m10 8 6 4-6 4Z\"/></svg>", "repeat": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3\"/></svg>", "brain": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 4a3 3 0 0 0-5-2 4 4 0 0 0-3 6 4 4 0 0 0-1 7 4 4 0 0 0 4 5 3 3 0 0 0 5-2V4Zm0 0a3 3 0 0 1 5-2 4 4 0 0 1 3 6 4 4 0 0 1 1 7 4 4 0 0 1-4 5 3 3 0 0 1-5-2M4 8l3 1m13-1-3 1M7 20v-4m10 4v-4M8 5l4 2m4-2-4 2\"/></svg>", "trophy": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3h8v8a4 4 0 0 1-8 0V3ZM8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 15v5m-5 1h10\"/></svg>", "chevron": "<svg aria-hidden=\"true\" focusable=\"false\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m15 6-6 6 6 6\"/></svg>"};
+function setTool(b,icon,label){if(b)b.innerHTML=icons[icon]+'<span>'+label+'</span>';}
+setTool(home.querySelector('.abux-tools .abux-secondary'),'search','البحث الشامل');
+setTool(home.querySelector('.abux-resume button'),'play','استكمل التعلم');
+for(const [sel,icon,label,en] of [['.ir-launch','repeat','الأفعال الشاذة','Irregular Verbs'],['.abr-launch:not(.ir-launch):not(.ach-launch)','brain','المراجعة الذكية','Smart Review'],['.ach-launch','trophy','إنجازاتي','Achievements']]){
+ const b=home.querySelector(sel);if(!b)continue;b.innerHTML='<span class="abhome-icon">'+icons[icon]+'</span><span class="abhome-label">'+label+'<span class="abhome-en" lang="en" dir="ltr">'+en+'</span></span>'+icons.chevron.replace('<svg ','<svg class="abhome-chevron" ');}
+for(const c of home.querySelectorAll('[data-home-card]'))c.addEventListener('click',e=>{if(!e.target.closest('button,a'))c.querySelector('button')?.click();});
+})();</script>
