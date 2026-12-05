@@ -453,12 +453,9 @@ window.addEventListener('DOMContentLoaded',()=>{if(window.AB_MEDIA_OK)return;con
     <div id="learning-app" class="hidden flex-1 flex flex-col h-full overflow-hidden">
         <header class="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 shrink-0">
             <div class="max-w-4xl mx-auto px-4 h-20 flex items-center justify-between">
-                <div class="flex items-center gap-3 cursor-pointer group" onclick="goHome()">
-                    <div class="w-10 h-10 rounded-2xl bg-slate-100 group-hover:bg-brand-50 flex items-center justify-center text-slate-600 group-hover:text-brand-600 text-xl transition-all shadow-sm border border-slate-200 group-hover:border-brand-200">🏠</div>
-                    <div>
-                        <h1 id="app-title" class="font-black text-slate-900 leading-tight text-sm sm:text-lg">الأفعال اليومية</h1>
-                        <p class="text-[10px] sm:text-xs font-bold text-brand-600">منصة تعليم الانجليزي</p>
-                    </div>
+                <div id="ab-word-home" class="shrink-0">
+                    <h1 id="app-title" class="font-black text-slate-900 leading-tight text-sm sm:text-lg">الأفعال اليومية</h1>
+                    <button type="button" id="ab-word-back" onclick="goHome()" aria-label="رجوع إلى الصفحة الرئيسية"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg><span>رجوع</span></button>
                 </div>
                 <div class="flex items-center gap-2">
                     <div id="header-reading" class="hidden items-center gap-1">                            <div class="flex items-center justify-center gap-2 flex-wrap">
@@ -2397,6 +2394,15 @@ for(const [sel,icon,label,en] of [['.ir-launch','repeat','الأفعال الش�
 for(const c of home.querySelectorAll('[data-home-card]'))c.addEventListener('click',e=>{if(!e.target.closest('button,a'))c.querySelector('button')?.click();});
 })();</script>
 
+<style id="ab-word-back-css">
+#learning-app #ab-word-home{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;flex:0 0 auto;min-width:0;max-width:42%;}
+#learning-app #ab-word-home #app-title{white-space:nowrap;margin:0;line-height:1.18;}
+#learning-app #ab-word-back{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:32px;min-width:68px;padding:4px 10px!important;border:1px solid #d8ddf1;background:#eef2ff;color:#4338ca;border-radius:9px;font-size:12px;font-weight:800;line-height:1.2;cursor:pointer;}
+#learning-app #ab-word-back svg{width:15px;height:15px;flex-shrink:0}
+#learning-app #ab-word-back:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
+@media(max-width:640px){#learning-app #ab-word-home{gap:2px}#learning-app #ab-word-home #app-title{font-size:clamp(10px,3.1vw,12px)!important}#learning-app #ab-word-back{min-height:27px;min-width:59px;padding:2px 7px!important;font-size:11px!important}#learning-app #ab-word-back svg{width:13px;height:13px}}
+@media(max-width:350px){#learning-app #ab-word-home #app-title{font-size:10px!important}#learning-app #ab-word-back{min-width:52px;padding-inline:5px!important}}
+</style>
 <style id="ab-visit-stats-css">
 #home-view #ab-visit-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:min(100%,42rem);margin:0 auto;direction:rtl;padding:0 8px;box-sizing:border-box;flex-shrink:0}
 #home-view #ab-visit-stats>div{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid #dce3f0;border-radius:10px;background:#fff;padding:4px 6px;line-height:1.25;min-width:0;color:#475569;font-size:11px}
@@ -2419,21 +2425,36 @@ const topics=['airport','bank','school','school-bus','office','market','hospital
 // Resolve topic names from the existing fixed English labels, not from user input.
 const topicMap={'airport':'airport','bank':'bank','school':'school','school bus':'school-bus','office':'office','market':'market','hospital':'hospital','library':'library','mosque':'mosque'};
 const types=new Set(['review','advanced','legacy','dialog','vocab']);
-const seen=new Set();let ready=false,failed=false,started=false,queued=[],lastRefresh=0,loading=false;
+const SESSION_KEY='abufiras-visit-session-v1',IDLE_MS=30*60*1000;
+let ready=false,failed=false,started=false,queued=[],lastRefresh=0,loading=false;
+let session=null,lastTouch=0;
 const footer=document.querySelector('#home-view footer');if(!footer)return;
-const panel=document.createElement('div');panel.id='ab-visit-stats';panel.setAttribute('aria-label','إحصاءات الزيارات التقريبية');panel.title='عداد زيارات تقريبي، وليس عدد الطلاب. قد تتأخر الأرقام. لا تُرسل الأسماء أو الإجابات أو التسجيلات الصوتية.';
+const panel=document.createElement('div');panel.id='ab-visit-stats';panel.setAttribute('aria-label','إحصاءات الزيارات التقريبية');panel.title='عداد جلسات تقريبي: زيارة جديدة بعد 30 دقيقة من عدم النشاط أو عند بدء يوم جديد. ليس عدد الطلاب. قد تتأخر الأرقام. لا تُرسل الأسماء أو الإجابات أو التسجيلات الصوتية.';
 const icons=['<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="7" r="3"/><path d="M2 20v-3a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v3M17 4a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v2"/></svg>','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>'];
 const fields=['إجمالي الزيارات','زيارات اليوم'].map((label,i)=>{const box=document.createElement('div');box.innerHTML=icons[i];const text=document.createElement('span');text.textContent=label;const num=document.createElement('strong');num.textContent='—';num.setAttribute('aria-label',enabled?'لم تُحمّل الإحصاءات بعد':'بانتظار تفعيل العداد');box.append(text,num);panel.append(box);return num;});
 footer.prepend(panel);if(!enabled)panel.title='بانتظار ربط حساب GoatCounter؛ لا توجد أرقام فعلية بعد.';
-function send(data){if(!enabled||failed)return;if(!ready){if(queued.length<100)queued.push(data);return;}try{window.goatcounter.count({...data,referrer:''});}catch(e){}}
-function event(path,title,repeat=false){if(!repeat){if(seen.has(path))return;seen.add(path);}send({path,title,event:true,no_session:repeat});}
+function send(data){if(!enabled||failed||!ready)return;try{window.goatcounter.count({...data,referrer:''});}catch(e){}}
+// Only a timestamp, Riyadh date and fixed section names are stored; no student identity.
+function readSession(){try{const raw=localStorage.getItem(SESSION_KEY);if(!raw)return null;const v=JSON.parse(raw);if(!v||!Number.isFinite(v.last)||typeof v.day!=='string'||!Array.isArray(v.seen))return null;return {last:v.last,day:v.day,seen:v.seen.filter(x=>typeof x==='string'&&/^(section|topic)-[a-z-]+$/.test(x)).slice(0,24)};}catch(e){return session;}}
+function saveSession(){try{localStorage.setItem(SESSION_KEY,JSON.stringify(session));return true;}catch(e){return false;}}
+function activity(force=false){if(!enabled||failed||!ready||document.hidden)return false;const now=Date.now();if(!force&&now>=lastTouch&&now-lastTouch<1000)return false;lastTouch=now;
+ const today=day(),prev=readSession();const fresh=!prev||prev.day!==today||now-prev.last>=IDLE_MS||now<prev.last-60000;
+ session=fresh?{last:now,day:today,seen:[]}:{last:Math.max(prev.last,now),day:today,seen:prev.seen};
+ const durable=saveSession();if(fresh){send({path:PATH,title:'منصة أبو فراس التعليمية',event:false,no_session:durable});refresh();}return durable;
+}
+function event(path,title,repeat=false){if(!enabled||failed)return;if(!ready||document.hidden){if(queued.length<100)queued.push({path,title,repeat});return;}const durable=activity(true);if(!session)return;if(!repeat){if(session.seen.includes(path))return;session.seen.push(path);saveSession();}send({path,title,event:true,no_session:repeat||durable});}
+function flushEvents(){const pending=queued;queued=[];pending.forEach(x=>event(x.path,x.title,x.repeat));}
 window.abVisitStats=Object.freeze({section(key){if(Object.prototype.hasOwnProperty.call(sections,key))event('section-'+key,'قسم: '+sections[key]);},topic(i){try{const name=String(CV_DATA[i]?.en||'').toLowerCase().trim().replace(/[-_]/g,' ');const key=topicMap[name];if(topics.includes(key))event('topic-'+key,'محادثات: '+key);}catch(e){}},complete(type){if(types.has(type))event('completed-'+type,'جلسة مكتملة: '+type,true);}});
 if(!enabled)return;
 const endpoint='https://'+SITE_CODE+'.goatcounter.com';
 function day(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());const v=t=>parts.find(x=>x.type===t).value;return v('year')+'-'+v('month')+'-'+v('day');}
 async function refresh(){if(loading||Date.now()-lastRefresh<300000||document.hidden)return;loading=true;lastRefresh=Date.now();const date=day();await Promise.all(fields.map(async(el,i)=>{try{const url=endpoint+'/counter/'+encodeURIComponent(PATH)+'.json'+(i?'?start='+date+'&end='+date:'');const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),8000);try{const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});if(!r.ok)throw Error('counter unavailable');const j=await r.json();const str=String(j.count??'');if(!/^\d[\d, .\u00a0\u202f]*$/.test(str)||str.length>24)throw Error('invalid count');el.textContent=str;el.setAttribute('aria-label',str+' زيارة تقريبية');}finally{clearTimeout(timer);}}catch(e){el.setAttribute('aria-label','الإحصاءات غير متاحة مؤقتًا');}}));loading=false;}
-function init(){if(started||document.hidden)return;started=true;window.goatcounter={no_onload:true,no_events:true};const script=document.createElement('script');script.async=true;script.src='https://gc.zgo.at/count.js';script.referrerPolicy='no-referrer';script.setAttribute('data-goatcounter',endpoint+'/count');script.onload=()=>{if(typeof window.goatcounter?.count!=='function'){failed=true;queued=[];return;}ready=true;send({path:PATH,title:'منصة أبو فراس التعليمية',event:false,no_session:false});const pending=queued;queued=[];pending.forEach(send);};script.onerror=()=>{failed=true;queued=[];};document.head.append(script);refresh();}
+function init(){if(started||document.hidden)return;started=true;window.goatcounter={no_onload:true,no_events:true};const script=document.createElement('script');script.async=true;script.src='https://gc.zgo.at/count.js';script.referrerPolicy='no-referrer';script.setAttribute('data-goatcounter',endpoint+'/count');script.onload=()=>{if(typeof window.goatcounter?.count!=='function'){failed=true;queued=[];return;}ready=true;activity(true);flushEvents();};script.onerror=()=>{failed=true;queued=[];};document.head.append(script);refresh();}
 function later(){if('requestIdleCallback' in window)requestIdleCallback(init,{timeout:2000});else setTimeout(init,250);}
-if(document.readyState==='complete')later();else window.addEventListener('load',later,{once:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!started)later();else refresh();}});
+if(document.readyState==='complete')later();else window.addEventListener('load',later,{once:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(!started)later();else{activity(true);if(ready)flushEvents();refresh();}}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!document.hidden){activity(true);refresh();}});
+// Count real activity, never a background timer. Reloads and other tabs share the same timestamp.
+for(const type of ['pointerdown','keydown','click','scroll'])document.addEventListener(type,e=>{if(e.isTrusted)activity();},{capture:true,passive:true});
+if(!('PointerEvent' in window))document.addEventListener('touchstart',e=>{if(e.isTrusted)activity();},{capture:true,passive:true});
 })();
 </script>
