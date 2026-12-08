@@ -1701,7 +1701,7 @@ function cvDialog(i,j,startIndex=0,startMode="watch",startRole=""){
  function nav(delta,auto=false){stop();k=Math.max(0,Math.min(lines.length-1,k+delta));revealed=false;hint=false;resetMic();draw();if(auto)speak(lines[k]);}
  function nextAuto(){if(!running||!alive())return;if(k+1>=lines.length){running=false;smart=false;cvSmartPause=null;draw();status('✓ أحسنت! اكتملت المحادثة.');return;}k++;revealed=false;hint=false;resetMic();step();}
  function autoListen(v){if(!smart||!running||!alive()||document.hidden)return;status('استعد للتحدث…');schedule(()=>startMic(v,true),180);}
- function step(){if(!running||!alive())return;draw();const v=lines[k];if(mode==='role'&&cvRoleName(v)===role){status(smart?'دورك الآن — سيبدأ الاستماع تلقائيًا.':'دورك الآن — قل الجملة بصوتك، ثم اضغط تم.');if(smart)autoListen(v);return;}
+ function step(){if(!running||!alive())return;draw();const v=lines[k];if(mode==='role'&&cvRoleName(v)===role){status(smart?'دورك الآن — سيبدأ الاستماع تلقائيًا.':'دورك الآن — قل الجملة بصوتك، ثم اضغط التالي.');if(smart)autoListen(v);return;}
  status(mode==='repeat'?'استمع أولًا…':'جاري تشغيل الحوار…');speak(v,()=>{if(!running)return;if(mode==='repeat'){if(smart){autoListen(v);return;}const sec=Math.min(10,Math.max(4,Math.ceil(v[1].trim().split(/\s+/).length*.65+2)));status('كرر الجملة الآن، أو اضغط تحدث لتقييمها ('+sec+' ثوانٍ تقريبًا).');schedule(nextAuto,sec*1000);}else schedule(nextAuto,mode==='role'&&smart?160:450);});}
  function start(){stop();if(!lines.length)return;if(mode==='watch')k=0;else if(k===lines.length-1)k=0;revealed=false;hint=false;resetMic();running=true;step();}
  function roleDone(){const was=running;stop();if(k+1>=lines.length){smart=false;cvSmartPause=null;draw();status('✓ أحسنت! اكتمل التدريب.');return;}k++;revealed=false;hint=false;resetMic();if(was){running=true;step();}else draw();}
@@ -1720,27 +1720,22 @@ function cvDialog(i,j,startIndex=0,startMode="watch",startRole=""){
  function drawMic(card,v){
  const panel=cvEl('div','','cv5-mic',card);const C=window.SpeechRecognition||window.webkitSpeechRecognition;
  const supported=!!C&&window.isSecureContext;
- const micNote='اختياري: قد يعالج المتصفح أو لوحة المفاتيح الصوت عبر خدمة خارجية. المنصة لا تحفظ الصوت أو النص. عند تفعيل التلقائي يستمع في دورك. انتظر إشارة جاهزية الميكروفون بعد النموذج أو Ready، ثم تحدث وتوقف؛ سيغلق المتصفح الميكروفون تلقائيًا.';
- const row=cvEl('div','','cv5-controls cv5-inline',panel);
+ const micNote='اختياري: قد يعالج المتصفح الصوت عبر خدمة خارجية. المنصة لا تحفظ الصوت أو النص. انتظر إشارة جاهزية الميكروفون ثم تحدث وتوقف. عند تفعيل التلقائي يستمع في دورك.';
+ const row=cvEl('div','','cv5-controls cv5-inline cv5-mic-actions',panel);
  if(micState==='listening'){btn(row,'إلغاء الاستماع',()=>{if(cvMicAbort)cvMicAbort(true)});}
- else {if(supported)btn(row,micResult||micMessage?'🎙 إعادة المحاولة':'🎙 تحدث الآن',()=>{if(smart)running=true;startMic(v,false)},true);else cvEl('p','التعرف المباشر غير متاح في هذا المتصفح.','cv5-status',panel);
- btn(row,'⌨️ الإملاء البديل',()=>{smart=false;cvSmartPause=null;const resume=running;stop();running=resume;micFallback=!micFallback;micResult=null;micMessage='';draw();if(micFallback)root.querySelector('.cv5-dictation')?.focus();});}
- if(supported){const sw=btn(panel,smart?'إيقاف الاستماع التلقائي':'⚡ تفعيل الميكروفون التلقائي',()=>toggleSmart(v));sw.setAttribute('aria-pressed',String(smart));}
- const help=btn(panel,'ⓘ تعليمات وخصوصية الصوت',()=>compactDialog('تعليمات الميكروفون والخصوصية',body=>cvEl('p',micNote,'',body)));help.classList.add('cv5-mic-help');
- if(micFallback&&micState!=='listening'){
- compactDialog('الإملاء البديل',body=>{
- cvEl('p','اختر لوحة المفاتيح الإنجليزية، واضغط ميكروفون لوحة المفاتيح وتحدث. ثم اضغط تقييم النص. يمكنك الكتابة أيضًا.','cv5-mic-note',body);
- const field=cvEl('textarea','','cv5-dictation',body);field.dir='ltr';field.lang='en-US';field.rows=2;field.maxLength=1000;field.autocomplete='off';field.autocapitalize='off';field.spellcheck=false;field.placeholder='Speak or type here';field.setAttribute('aria-label','نص الإملاء الإنجليزي');field.style.cssText='width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:16px;background:white';
- btn(body,'تقييم النص',()=>{const heard=field.value.trim();if(!heard){field.focus();return;}micSource='dictation';micResult={heard,match:cvSpeechMatch(v[1],heard)};micMessage='';micFallback=false;draw();},true);
- },()=>{if(micFallback){micFallback=false;draw();}});
- }
+ else if(supported){btn(row,micResult||micMessage?'🎙 إعادة المحاولة':'🎙 تحدث الآن',()=>{if(smart)running=true;startMic(v,false)},true);}
+ else cvEl('p','التعرف الصوتي غير متاح في هذا المتصفح. يمكنك الاستماع والمتابعة يدويًا.','cv5-status',row);
+ const help=btn(row,smart?'⚡ تلقائي · ⓘ':'⚙ الصوت',()=>compactDialog('إعدادات الميكروفون والخصوصية',body=>{
+ cvEl('p',micNote,'',body);
+ if(supported){const sw=btn(body,smart?'إيقاف الميكروفون التلقائي':'تفعيل الميكروفون التلقائي',()=>{const dlg=body.closest('dialog');if(dlg)dlg.close();toggleSmart(v);},true);sw.setAttribute('aria-pressed',String(smart));}
+ }));help.classList.add('cv5-mic-help');help.setAttribute('aria-label','إعدادات الميكروفون والخصوصية');
  const live=cvEl('div','','cv5-mic-live',panel);live.setAttribute('role','status');live.setAttribute('aria-live','polite');
  if(micState==='listening'){const wave=cvEl('div','','cv5-mic-wave',live);wave.dataset.phase=micPhase;wave.setAttribute('aria-hidden','true');for(let n=0;n<9;n++){const bar=cvEl('i','','',wave);bar.style.setProperty('--n',n);}cvEl('p',micPhase==='starting'?'استعد — انتظر إشارة جاهزية الميكروفون.':micPhase==='ending'?'جاري التأكد من الكلمات…':micPhase==='speaking'?'جاري التعرف على كلامك…':'الميكروفون جاهز — تحدث الآن بالإنجليزية ثم توقف.','cv5-status',live);const interim=cvEl('p',micPartial,'cv5-mic-partial',live);interim.dir='ltr';}
  if(micMessage)cvEl('p',micMessage,'cv5-status',live);
  if(!micResult)return;
  const result=micResult;const resultBtn=btn(live,'تطابق الكلمات: '+result.match.score+'% · التفاصيل',()=>compactDialog('نتيجة التدريب',body=>{
  cvEl('strong','تطابق الكلمات: '+result.match.score+'%','cv5-mic-score',body);
- cvEl('p',micSource==='dictation'?'النص المُدخل (إملاء أو كتابة، وليس تقييمًا صوتيًا مباشرًا):':'ما تعرّف عليه المتصفح:','cv5-status',body);const heard=cvEl('p',result.heard,'cv5-heard',body);heard.dir='ltr';
+ cvEl('p',micSource==='dictation'?'ما تعرّف عليه المتصفح:':'ما تعرّف عليه المتصفح:','cv5-status',body);const heard=cvEl('p',result.heard,'cv5-heard',body);heard.dir='ltr';
  const target=cvEl('div','','cv5-wordlist',body);target.dir='ltr';for(const w of result.match.words){const item=cvEl('span',w.word,'cv5-word '+w.kind,target);item.title=w.kind==='ok'?'مطابقة':w.kind==='missing'?'لم يتعرف عليها المتصفح':'تعرّف على: '+w.heard;if(w.kind==='different')cvEl('small',' ↔ '+w.heard,'',item);}
  cvEl('p','أخضر: مطابق · أحمر: ناقص · برتقالي: مختلف','cv5-mic-note',body);
  if(result.match.extra.length){const ex=cvEl('p','كلمات زائدة: '+result.match.extra.join(' '),'cv5-status',body);ex.dir='auto';}
@@ -1767,22 +1762,22 @@ function cvDialog(i,j,startIndex=0,startMode="watch",startRole=""){
  cvMicAbort=cancel;
  function finish(msg='',force=false){if(!current()){release(true);return;}release(force);micState='idle';micPartial='';
   if(transcript.trim()&&!msg&&!pendingPartial){micResult={heard:transcript.trim(),match:cvSpeechMatch(v[1],transcript)};micMessage='';}
-  else{micResult=null;micMessage=msg||'لم يصل كلام نهائي واضح من المتصفح. حاول مرة أخرى.';if(partial.trim())micMessage+=' نص غير مؤكد: '+partial.slice(0,250);if(automatic)micMessage+=' اضغط إعادة المحاولة أو استخدم الإملاء البديل.';}
+  else{micResult=null;micMessage=msg||'لم يصل كلام نهائي واضح من المتصفح. حاول مرة أخرى.';if(partial.trim())micMessage+=' نص غير مؤكد: '+partial.slice(0,250);if(automatic)micMessage+=' اضغط إعادة المحاولة.';}
   draw();if(smart&&running&&micResult&&micResult.match.score===100&&cvSpeechWords(v[1]).join(' ')===cvSpeechWords(transcript).join(' ')){status('✓ تطابق كامل للكلمات — الانتقال بعد لحظة.');schedule(()=>{if(smart&&k===line&&mode===activeMode)roleDone()},650);}
  }
  function liveStatus(t,phase){if(!current())return;if(phase)micPhase=phase;const el=root.querySelector('.cv5-mic-live .cv5-status');if(el)el.textContent=t;const wave=root.querySelector('.cv5-mic-wave');if(wave)wave.dataset.phase=micPhase;const field=root.querySelector('.cv5-mic-partial');if(field)field.textContent=micPartial;}
  function arm(ms,message){clearTimeout(watchdog);watchdog=setTimeout(()=>{if(current())finish(message,true)},ms);}
  function begin(){if(!current())return;clearTimeout(primeTimer);prime=null;
-  try{r=new C();r.lang='en-US';r.continuous=false;r.interimResults=true;r.maxAlternatives=1;}catch(e){finish('تعذر تهيئة الميكروفون. استخدم الإملاء البديل.');return;}
-  r.onstart=()=>{if(!current())return;liveStatus('الميكروفون جاهز — تحدث الآن بالإنجليزية ثم توقف.','ready');arm(25000,'لم تصل نتيجة من خدمة التعرف. أعد المحاولة أو استخدم الإملاء البديل. (timeout)');};
+  try{r=new C();r.lang='en-US';r.continuous=false;r.interimResults=true;r.maxAlternatives=1;}catch(e){finish('تعذر تهيئة الميكروفون. أعد المحاولة أو اضغط التالي.');return;}
+  r.onstart=()=>{if(!current())return;liveStatus('الميكروفون جاهز — تحدث الآن بالإنجليزية ثم توقف.','ready');arm(25000,'لم تصل نتيجة من خدمة التعرف. أعد المحاولة. (timeout)');};
   r.onaudiostart=()=>{if(current()&&micPhase==='starting')liveStatus('الميكروفون جاهز — تحدث الآن بالإنجليزية ثم توقف.','ready');};
   r.onsoundstart=()=>{if(current())liveStatus('تم التقاط صوت… تحدث بالإنجليزية.','speaking');};
   r.onspeechstart=()=>{if(current()){liveStatus('تم سماع صوتك… أكمل الجملة ثم توقف.','speaking');arm(35000,'تعطلت جلسة التعرف أثناء الكلام. أعد المحاولة. (speech-timeout)');}};
-  r.onspeechend=()=>{if(current()){liveStatus('انتهى الكلام… انتظر النتيجة من المتصفح.','ending');arm(12000,'لم تُنهِ خدمة التعرف الجلسة طبيعيًا. أعد المحاولة أو استخدم الإملاء البديل. (end-timeout)');}};
+  r.onspeechend=()=>{if(current()){liveStatus('انتهى الكلام… انتظر النتيجة من المتصفح.','ending');arm(12000,'لم تُنهِ خدمة التعرف الجلسة طبيعيًا. أعد المحاولة. (end-timeout)');}};
   r.onsoundend=()=>{if(current()&&micPhase==='speaking')liveStatus('بانتظار انتهاء التعرف تلقائيًا…','ending');};
   r.onaudioend=()=>{if(current())liveStatus('انتهى التقاط الصوت… بانتظار النتيجة.','ending');};
   r.onresult=e=>{if(!current()||failure)return;let parts=[],all=[];pendingPartial=false;for(let n=0;n<e.results.length;n++){const t=e.results[n][0]?.transcript||'';all.push(t);if(e.results[n].isFinal===true)parts.push(t);else if(t.trim())pendingPartial=true;}transcript=parts.join(' ');partial=all.join(' ');micPartial=partial;liveStatus(pendingPartial?'جاري التعرف على كلامك…':'وصل النص النهائي — بانتظار إغلاق الميكروفون تلقائيًا.',pendingPartial?'speaking':'ending');arm(pendingPartial?30000:12000,'توقفت خدمة التعرف دون إنهاء الجلسة. أعد المحاولة. (result-timeout)');};
-  r.onerror=e=>{if(!current())return;const messages={'not-allowed':'لم يتم السماح بالميكروفون. تحقق من أذونات Safari أو تابع يدويًا.','service-not-allowed':'خدمة التعرف على الكلام غير متاحة. تابع يدويًا.','audio-capture':'تعذر الوصول إلى الميكروفون. تحقق من إعدادات الجهاز.','network':'تعذر الاتصال بخدمة التعرف. حاول مجددًا أو تابع يدويًا.','no-speech':'لم يسمع المتصفح كلامًا واضحًا. حاول مرة أخرى.','aborted':'أوقف المتصفح جلسة التعرف. أعد المحاولة أو استخدم الإملاء البديل.','language-not-supported':'لغة التعرف الإنجليزية غير متاحة. استخدم الإملاء الإنجليزي.'};failure=(messages[e.error]||'تعذر التعرف على الكلام.')+' ('+String(e.error||'unknown').slice(0,60)+')';liveStatus(failure,'ending');clearTimeout(watchdog);clearTimeout(errorTimer);errorTimer=setTimeout(()=>{if(current())finish(failure,true)},3500);};
+  r.onerror=e=>{if(!current())return;const messages={'not-allowed':'لم يتم السماح بالميكروفون. تحقق من أذونات Safari أو تابع يدويًا.','service-not-allowed':'خدمة التعرف على الكلام غير متاحة. تابع يدويًا.','audio-capture':'تعذر الوصول إلى الميكروفون. تحقق من إعدادات الجهاز.','network':'تعذر الاتصال بخدمة التعرف. حاول مجددًا أو تابع يدويًا.','no-speech':'لم يسمع المتصفح كلامًا واضحًا. حاول مرة أخرى.','aborted':'أوقف المتصفح جلسة التعرف. أعد المحاولة.','language-not-supported':'لغة التعرف الإنجليزية غير متاحة. استخدم الإملاء الإنجليزي.'};failure=(messages[e.error]||'تعذر التعرف على الكلام.')+' ('+String(e.error||'unknown').slice(0,60)+')';liveStatus(failure,'ending');clearTimeout(watchdog);clearTimeout(errorTimer);errorTimer=setTimeout(()=>{if(current())finish(failure,true)},3500);};
   r.onend=()=>{if(current())finish(failure,false);};
   // No stop() on speechend or result: Safari must close a successful session itself.
   arm(15000,'لم يبدأ المتصفح الاستماع. تحقق من الإذن ثم أعد المحاولة. (start-timeout)');try{r.start();}catch(e){finish('تعذر بدء الاستماع. تحقق من إذن الميكروفون أو استخدم الإملاء. ('+String(e.name||'start-error')+')',true);}
@@ -1790,17 +1785,17 @@ function cvDialog(i,j,startIndex=0,startMode="watch",startRole=""){
  draw();
  // A model that just finished in repeat mode is already audible priming. Otherwise retain Ready.
  if(useModelPrime){begin();return;}
- if(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function'){finish('النطق غير متاح لتهيئة الميكروفون. استخدم الإملاء البديل.');return;}
+ if(!window.speechSynthesis||typeof SpeechSynthesisUtterance!=='function'){finish('النطق غير متاح لتهيئة الميكروفون. أعد المحاولة أو اضغط التالي.');return;}
  let primeAttempts=0;
  function launchPrime(){if(!current())return;primeAttempts++;try{prime=new SpeechSynthesisUtterance('Ready.');prime.lang='en-US';prime.rate=1.12;prime.pitch=1;prime.volume=1;cvActiveUtterance=prime;const u=prime;
  let started=false;
- function retryPrime(){if(!current()||prime!==u)return;clearTimeout(primeTimer);if(primeAttempts>=2){finish('لم تكتمل تهيئة الصوت. أعد المحاولة أو استخدم الإملاء البديل. (audio-timeout)',true);return;}
+ function retryPrime(){if(!current()||prime!==u)return;clearTimeout(primeTimer);if(primeAttempts>=2){finish('لم تكتمل تهيئة الصوت. أعد المحاولة. (audio-timeout)',true);return;}
  u.onend=u.onerror=u.onstart=null;prime=null;if(cvActiveUtterance===u){cvActiveUtterance=null;try{window.abCancelAudio()}catch(e){}}liveStatus('جاري إعادة تهيئة الصوت…','starting');primeRetry=setTimeout(launchPrime,180);}
  u.onstart=()=>{if(!current()||prime!==u)return;started=true;clearTimeout(primeTimer);primeTimer=setTimeout(()=>{if(current()&&prime===u)finish('لم تكتمل إشارة الاستعداد. أعد المحاولة. (audio-timeout)',true)},5000);};
  u.onend=()=>{if(!current()||prime!==u)return;cvActiveUtterance=null;begin();};
  u.onerror=()=>{if(current()&&prime===u)retryPrime();};
  primeTimer=setTimeout(()=>{if(!started)retryPrime();},2800);window.abSpeak(u,{native:true});
- }catch(e){finish('تعذر تهيئة الصوت. أعد المحاولة أو استخدم الإملاء البديل.',true);}}
+ }catch(e){finish('تعذر تهيئة الصوت. أعد المحاولة.',true);}}
  launchPrime();
  }
  function drawQuiz(){
@@ -1824,12 +1819,12 @@ function cvDialog(i,j,startIndex=0,startMode="watch",startRole=""){
  cvEl('strong',v[0],'cv5-speaker',card);
  if(!conceal){cvEl('div',v[1],'cvline',card);if(cvTranslate)cvEl('p',v[2]||'الترجمة غير مضافة بعد','cv5-ar',card);}else if(hint&&cvTranslate)cvEl('p',v[2]||'لا توجد ترجمة','cv5-ar',card);else cvEl('p',mine?'قل الجملة بنفسك. يمكنك إظهار النموذج عند الحاجة.':'استمع وحاول استرجاع الجملة قبل الكشف عنها.','cv5-status',card);
  const tools=cvEl('div','','cv5-controls cv5-inline',card);
- btn(tools,mine?'🔊 استمع للنموذج':'🔊 استمع للجملة',()=>{const resume=(mine||mode==='repeat')&&running;stop();running=resume;draw();speak(v,()=>{if(resume){if(smart)autoListen(v);else status('دورك الآن — قل الجملة ثم اضغط تم.');}});});
- if(mode==='memory'||mine){btn(tools,revealed?'إخفاء الجملة':'إظهار الجملة',()=>{revealed=!revealed;draw();if(mine&&running)status('دورك الآن — قل الجملة ثم اضغط تم.')});if(!revealed&&cvTranslate)btn(tools,hint?'إخفاء التلميح':'تلميح بالعربية',()=>{hint=!hint;draw();if(mine&&running)status('دورك الآن — قل الجملة ثم اضغط تم.')});}
- if(mine||mode==='repeat'){drawMic(card,v);btn(card,k===lines.length-1?'✓ تم، إنهاء':'✓ تم، التالي',roleDone,true).classList.add('cv5-done');}
- const navigation=cvEl('div','','cv5-controls cv5-navigation',root);const prevBtn=btn(navigation,'السابق',()=>nav(-1,mode==='watch'));prevBtn.disabled=k===0;const count=cvEl('span',(k+1)+' / '+lines.length,'',navigation);count.dir='ltr';const nextBtn=btn(navigation,'التالي',()=>nav(1,mode==='watch'));nextBtn.disabled=k===lines.length-1;
+ btn(tools,mine?'🔊 استمع للنموذج':'🔊 استمع للجملة',()=>{const resume=(mine||mode==='repeat')&&running;stop();running=resume;draw();speak(v,()=>{if(resume){if(smart)autoListen(v);else status('دورك الآن — قل الجملة ثم اضغط التالي.');}});});
+ if(mode==='memory'||mine){btn(tools,revealed?'إخفاء الجملة':'إظهار الجملة',()=>{revealed=!revealed;draw();if(mine&&running)status('دورك الآن — قل الجملة ثم اضغط التالي.')});if(!revealed&&cvTranslate)btn(tools,hint?'إخفاء التلميح':'تلميح بالعربية',()=>{hint=!hint;draw();if(mine&&running)status('دورك الآن — قل الجملة ثم اضغط التالي.')});}
+ if(mine||mode==='repeat'){drawMic(card,v);}
+ const navigation=cvEl('div','','cv5-controls cv5-navigation',root);const prevBtn=btn(navigation,'السابق',()=>nav(-1,mode==='watch'));prevBtn.disabled=k===0;const count=cvEl('span',(k+1)+' / '+lines.length,'',navigation);count.dir='ltr';const trainingTurn=mine||mode==='repeat';const nextBtn=btn(navigation,trainingTurn&&k===lines.length-1?'إنهاء':'التالي',()=>{if(trainingTurn)roleDone();else nav(1,mode==='watch');},trainingTurn);nextBtn.disabled=k===lines.length-1&&!trainingTurn;
  if(mode!=='memory'){const play=cvEl('div','','cv5-controls cv5-play-controls',root);btn(play,mode==='watch'?'▶ تشغيل المحادثة':mode==='repeat'?'▶ ابدأ الاستماع والتكرار':'▶ ابدأ تمثيل الدور',start,true);btn(play,'⏹ إيقاف',()=>{smart=false;cvSmartPause=null;stop();resetMic();draw()});}
- const info=cvEl('p',mode==='watch'?'أصوات الشخصيات حسب الأصوات المتاحة على جهازك.':mode==='repeat'?'استمع ثم كرر؛ اضغط تحدث للتقييم الاختياري أو تابع يدويًا.':mode==='role'?'المنصة تنطق أدوار الآخرين؛ تقييم تطابق الكلمات اختياري.':'الصورة مخفية أيضًا لأن النص مكتوب داخلها.','cv5-status cv5-live',root);info.setAttribute('role','status');
+ const info=cvEl('p',mode==='watch'?'أصوات الشخصيات حسب الأصوات المتاحة على جهازك.':mode==='repeat'?'استمع ثم تحدث، أو اضغط التالي.':mode==='role'?'استمع للطرف الآخر وتحدث في دورك.':'الصورة مخفية أيضًا لأن النص مكتوب داخلها.','cv5-status cv5-live',root);info.setAttribute('role','status');
  }
  draw();
 }
@@ -2549,59 +2544,78 @@ if(!('PointerEvent' in window))document.addEventListener('touchstart',e=>{if(e.i
 })();
 </script>
 
-<style id="ab-cv-compact-training-v1">
-/* Only repeat and role: preserve all actions in a viewport-height layout. */
-#conv-view:not([hidden]):has(.cv5-compact){display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;height:100dvh;box-sizing:border-box;min-height:0;padding:6px 8px max(6px,env(safe-area-inset-bottom));}
-#conv-view:has(.cv5-compact)>header{flex:none;gap:4px;margin:0 0 3px;font-size:12px;}
-#conv-view:has(.cv5-compact)>header .cvbtn{font-size:11px;padding:5px 7px;min-height:32px;}
+<style id="ab-cv-compact-training-v2">
+/* Repeat / role only. Prioritize the original, uncropped dialogue artwork. */
+#conv-view:not([hidden]):has(.cv5-compact){display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;height:100dvh;box-sizing:border-box;min-height:0;padding:4px 7px max(4px,env(safe-area-inset-bottom));}
+#conv-view:has(.cv5-compact)>header{flex:none;gap:3px;margin:0 0 2px;font-size:11px;}
+#conv-view:has(.cv5-compact)>header .cvbtn{font-size:11px;padding:3px 6px;min-height:30px;border-radius:9px;}
 #conv-view:has(.cv5-compact) #cvbody{flex:1 1 0;display:flex;flex-direction:column;min-height:0;width:100%;margin:0 auto;overflow:hidden;}
-#conv-view .cv5-compact{display:flex;flex-direction:column;flex:1 1 0;min-height:0;width:100%;gap:4px;margin:0 auto;max-width:580px;}
+#conv-view .cv5-compact{display:flex;flex-direction:column;flex:1 1 0;min-height:0;width:100%;gap:3px;margin:0 auto;max-width:640px;}
 #conv-view .cv5-compact>*{flex:none;min-width:0;}
-#conv-view .cv5-compact .cv5-head{margin:0;gap:4px;}
+#conv-view .cv5-compact .cv5-head{margin:0;gap:3px;}
 #conv-view .cv5-compact .cv5-head strong{font-size:12px;line-height:1.2;}
-#conv-view .cv5-compact .cvbtn{font-size:12px;line-height:1.15;padding:5px 7px;min-height:34px;border-radius:10px;}
+#conv-view .cv5-compact .cvbtn{font-size:12px;line-height:1.12;padding:4px 6px;min-height:32px;border-radius:9px;}
 #conv-view .cv5-compact .cv5-tabs{margin:0;gap:3px;}
-#conv-view .cv5-compact .cv5-tabs .cvbtn{font-size:clamp(10px,3.1vw,13px);padding:4px 2px;min-height:32px;}
-#conv-view .cv5-compact .cv5-controls{gap:4px;margin:0;}
+#conv-view .cv5-compact .cv5-tabs .cvbtn{font-size:clamp(10px,3vw,12px);padding:3px 2px;min-height:30px;}
+#conv-view .cv5-compact .cv5-controls{gap:3px;margin:0;}
 #conv-view .cv5-compact .cv5-top-controls{display:flex;flex-wrap:nowrap;justify-content:space-between;}
 #conv-view .cv5-compact .cv5-top-controls>button{white-space:nowrap;font-size:11px;}
-#conv-view .cv5-compact select{min-width:0;max-width:100%;font-size:11px;padding:4px;min-height:32px;}
+#conv-view .cv5-compact select{min-width:0;max-width:100%;font-size:11px;padding:3px;min-height:30px;}
 #conv-view .cv5-compact .cv5-role-controls{display:flex;gap:3px;align-items:center;min-width:0;flex:0 1 auto;font-size:11px;}
 #conv-view .cv5-compact .cv5-role-controls label{white-space:nowrap;}
-#conv-view .cv5-compact .cv5-role-controls select{max-width:100px;}
+#conv-view .cv5-compact .cv5-role-controls select{max-width:95px;}
 #conv-view .cv5-compact .cvbar{height:4px;}
-#conv-view .cv5-compact .cv5-card{flex:1 1 0;min-height:0;width:100%;max-width:100%;margin:0;padding:5px 6px;gap:3px;justify-content:center;}
+#conv-view .cv5-compact .cv5-card{flex:1 1 0;min-height:0;width:100%;max-width:100%;margin:0;padding:4px 5px;gap:3px;justify-content:center;overflow:hidden;}
 #conv-view .cv5-compact .cv5-card>*{flex:none;min-width:0;}
-#conv-view .cv5-compact .cv5-card .cvscenepic{flex:1 1 100px;min-height:0;height:0;max-height: min(30dvh,260px);width:100%;object-fit:contain;border-radius:8px;}
+#conv-view .cv5-compact .cv5-card .cvscenepic{flex:1 1 0px;min-height:0;height:0;max-height:min(48dvh,360px);width:100%;object-fit:contain;object-position:center;border-radius:8px;}
 #conv-view .cv5-compact .cv5-card .cvsymbol{display:grid;place-items:center;font-size:24px;}
-#conv-view .cv5-compact .cv5-card .cv5-hidden-image{padding:5px;font-size:14px;line-height:1.2;}
-#conv-view .cv5-compact .cv5-card .cv5-speaker{font-size:12px;line-height:1.15;}
-#conv-view .cv5-compact .cv5-card .cvline{font-size:clamp(14px,4.1vw,21px);line-height:1.23;}
-#conv-view .cv5-compact .cv5-card p{margin:0;font-size:12px;line-height:1.2;}
-#conv-view .cv5-compact .cv5-card .cv5-ar{font-size:clamp(12px,3.6vw,17px);line-height:1.22;}
+#conv-view .cv5-compact .cv5-card .cv5-hidden-image{flex:1 1 0px;min-height:0;display:grid;place-items:center;padding:4px;font-size:16px;line-height:1.2;}
+#conv-view .cv5-compact .cv5-card .cv5-speaker{font-size:12px;line-height:1.12;}
+#conv-view .cv5-compact .cv5-card .cvline{font-size:clamp(14px,4vw,20px);line-height:1.2;}
+#conv-view .cv5-compact .cv5-card p{margin:0;font-size:11px;line-height:1.2;}
+#conv-view .cv5-compact .cv5-card .cv5-ar{font-size:clamp(12px,3.5vw,16px);line-height:1.2;}
 #conv-view .cv5-compact .cv5-inline{flex-wrap:nowrap;justify-content:center;}
 #conv-view .cv5-compact .cv5-inline .cvbtn{flex:0 1 auto;min-width:0;}
-#conv-view .cv5-compact .cv5-mic{margin:0;padding:4px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;}
-#conv-view .cv5-compact .cv5-mic>.cv5-controls{flex:1 1 100%;}
-#conv-view .cv5-compact .cv5-mic>.cvbtn{font-size:11px;min-height:30px;}
-#conv-view .cv5-compact .cv5-mic .cv5-mic-help{background:transparent;color:#475569;text-decoration:underline;}
+#conv-view .cv5-compact .cv5-mic{margin:0;padding:2px 0;display:flex;flex-direction:column;align-items:stretch;gap:2px;background:transparent;border:0;}
+#conv-view .cv5-compact .cv5-mic-actions{justify-content:center;gap:5px;flex-wrap:wrap;}
+#conv-view .cv5-compact .cv5-mic .cv5-mic-help{font-size:11px;background:#e0e7ff;color:#3730a3;min-height:32px;}
 #conv-view .cv5-compact .cv5-mic-live:empty{display:none;}
-#conv-view .cv5-compact .cv5-mic-live{flex:1 1 100%;min-width:0;}
-#conv-view .cv5-compact .cv5-mic-wave{height:12px;margin:1px auto;}
+#conv-view .cv5-compact .cv5-mic-live{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;}
+#conv-view .cv5-compact .cv5-mic-wave{height:10px;margin:0 auto;}
 #conv-view .cv5-compact .cv5-mic-partial{max-height:2.4em;overflow:hidden;}
-#conv-view .cv5-compact .cv5-mic-live .cv5-status{font-size:11px;line-height:1.2;}
-#conv-view .cv5-compact .cv5-result-summary{background:#dcfce7;color:#166534;min-height:29px;}
-#conv-view .cv5-compact .cv5-done{width:100%;}
-#conv-view .cv5-compact .cv5-navigation{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;font-size:12px;}
+#conv-view .cv5-compact .cv5-mic-live .cv5-status{font-size:11px;line-height:1.15;}
+#conv-view .cv5-compact .cv5-result-summary{background:#dcfce7;color:#166534;min-height:28px;}
+#conv-view .cv5-compact .cv5-navigation{display:grid;grid-template-columns:1fr auto 1fr;text-align:center;font-size:12px;}
 #conv-view .cv5-compact .cv5-play-controls{display:grid;grid-template-columns:2fr 1fr;}
-#conv-view .cv5-compact .cv5-live{margin:0;font-size:11px;line-height:1.2;min-height:1.2em;}
-#conv-view .cv5-extra-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,460px);max-height:85dvh;border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#172554;padding:12px;overflow:auto;overscroll-behavior:contain;z-index:2147483640;}
+#conv-view .cv5-compact .cv5-live{margin:0;font-size:10px;line-height:1.15;min-height:1.15em;}
+#conv-view .cv5-extra-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,460px);max-height:85dvh;border:1px solid #cbd5e1;border-radius:16px;background:#fff;color:#172554;padding:12px;overflow:auto;z-index:2147483000;}
 #conv-view .cv5-extra-dialog::backdrop{background:#0f172a99;}
-#conv-view .cv5-extra-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;}
-#conv-view .cv5-extra-body{display:flex;flex-direction:column;gap:8px;line-height:1.5;text-align:center;}
+#conv-view .cv5-extra-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;}
+#conv-view .cv5-extra-body{display:flex;flex-direction:column;gap:8px;text-align:center;}
 #conv-view .cv5-extra-body p{margin:0;font-size:14px;}
 #conv-view .cv5-compact .cv5-compact-mode-select{display:none;}
-@media(max-height:550px) and (orientation:portrait){#conv-view .cv5-compact .cv5-tabs{display:none}#conv-view .cv5-compact .cv5-compact-mode-select{display:block;width:100%;font-size:13px;color:#3730a3;font-weight:800;background:#e0e7ff}#conv-view .cv5-compact .cv5-mic-help{font-size:10px!important}}
-@media(max-height:590px){#conv-view .cv5-compact{gap:2px}#conv-view .cv5-compact .cvbtn{min-height:29px;padding:4px 5px}#conv-view .cv5-compact .cv5-tabs .cvbtn{min-height:28px}#conv-view .cv5-compact .cv5-mic>.cvbtn{min-height:27px}#conv-view .cv5-compact .cv5-card{padding:3px;gap:2px}#conv-view:has(.cv5-compact)>header .cvbtn{min-height:28px}#conv-view .cv5-compact .cv5-live{font-size:10px}}
-@media(max-height:450px) and (orientation:landscape){#conv-view .cv5-compact .cv5-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}#conv-view .cv5-compact .cv5-tabs button{grid-column:span 1}#conv-view .cv5-compact .cv5-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);grid-auto-rows:auto;align-content:center;align-items:center;gap:2px 6px}#conv-view .cv5-compact .cv5-card{grid-template-rows:minmax(0,1fr) auto auto auto;align-content:stretch}#conv-view .cv5-compact .cv5-card .cvscenepic{height:100%;max-height:100%;grid-column:1;grid-row:1;min-height:0}#conv-view .cv5-compact .cv5-card .cv5-hidden-image{grid-column:1;grid-row:1}#conv-view .cv5-compact .cv5-card .cv5-speaker{grid-column:1;grid-row:2}#conv-view .cv5-compact .cv5-card .cvline{grid-column:1;grid-row:3}#conv-view .cv5-compact .cv5-card .cv5-ar,#conv-view .cv5-compact .cv5-card>.cv5-status{grid-column:1;grid-row:4}#conv-view .cv5-compact .cv5-card>.cv5-inline{grid-column:2;grid-row:1}#conv-view .cv5-compact .cv5-card>.cv5-mic{grid-column:2;grid-row:2/span 2}#conv-view .cv5-compact .cv5-card>.cv5-done{grid-column:2;grid-row:4}#conv-view .cv5-compact .cv5-card .cvline{font-size:14px}#conv-view .cv5-compact .cv5-card .cv5-ar{font-size:12px}#conv-view .cv5-compact .cv5-mic>.cvbtn{min-height:24px}}
+@media(max-height:600px) and (orientation:portrait){
+#conv-view .cv5-compact .cv5-tabs{display:none;}
+#conv-view .cv5-compact .cv5-compact-mode-select{display:block;width:100%;font-size:12px;color:#3730a3;font-weight:800;background:#e0e7ff;}
+}
+@media(max-height:590px){
+#conv-view .cv5-compact{gap:2px;}
+#conv-view .cv5-compact .cvbtn{min-height:29px;padding:3px 5px;}
+#conv-view .cv5-compact .cv5-tabs .cvbtn{min-height:28px;}
+#conv-view .cv5-compact .cv5-card{padding:3px;gap:2px;}
+#conv-view:has(.cv5-compact)>header .cvbtn{min-height:28px;}
+}
+@media(max-height:450px) and (orientation:landscape){
+#conv-view .cv5-compact .cv5-tabs{grid-template-columns:repeat(5,minmax(0,1fr));}
+#conv-view .cv5-compact .cv5-tabs button{grid-column:span 1;}
+#conv-view .cv5-compact .cv5-card{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto auto auto;align-content:stretch;align-items:center;gap:2px 6px;}
+#conv-view .cv5-compact .cv5-card .cvscenepic{height:100%;max-height:100%;grid-column:1;grid-row:1/span 5;min-height:0;}
+#conv-view .cv5-compact .cv5-card .cv5-hidden-image{grid-column:1;grid-row:1/span 5;}
+#conv-view .cv5-compact .cv5-card .cv5-speaker{grid-column:2;grid-row:1;align-self:end;}
+#conv-view .cv5-compact .cv5-card .cvline{grid-column:2;grid-row:2;font-size:14px;}
+#conv-view .cv5-compact .cv5-card .cv5-ar,#conv-view .cv5-compact .cv5-card>.cv5-status{grid-column:2;grid-row:3;align-self:end;}
+#conv-view .cv5-compact .cv5-card:has(.cv5-ar) .cvline{align-self:start;}
+#conv-view .cv5-compact .cv5-card>.cv5-inline{grid-column:2;grid-row:4;}
+#conv-view .cv5-compact .cv5-card>.cv5-mic{grid-column:2;grid-row:5;}
+}
 </style>
